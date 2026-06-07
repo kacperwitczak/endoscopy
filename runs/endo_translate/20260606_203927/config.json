@@ -1,0 +1,77 @@
+{
+  "data": {
+    "capsule_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\kvasir-capsule-labeled-images\\labelled_images",
+    "classical_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\hyper-kvasir-labeled-images (1)\\labeled-images",
+    "image_size": 256,
+    "batch_size": 16,
+    "num_workers": 4,
+    "max_source_images": null,
+    "max_target_images": null,
+    "source_classes": [],
+    "target_classes": [],
+    "target_exclude_classes": [
+      "dyed-lifted-polyps",
+      "dyed-resection-margins"
+    ],
+    "use_edge_condition": true,
+    "use_mask_condition": true,
+    "use_depth_condition": false
+  },
+  "model": {
+    "generator_in_channels": 5,
+    "generator_out_channels": 3,
+    "generator_base_channels": 64,
+    "generator_res_blocks": 4,
+    "residual_output": false,
+    "residual_scale": 0.5,
+    "discriminator_in_channels": 3,
+    "discriminator_base_channels": 64,
+    "use_spectral_norm": true
+  },
+  "losses": {
+    "cycle_weight": 0.0,
+    "gan_weight": 1.0,
+    "edge_weight": 10.0,
+    "felzenszwalb_weight": 0.0,
+    "dahe_weight": 0.0,
+    "color_weight": 8.0,
+    "target_color_weight": 0.2,
+    "identity_weight": 5.0,
+    "tv_weight": 0.01,
+    "dino_weight": 1.0,
+    "mask_losses": true,
+    "gan_mode": "lsgan",
+    "dino_model_id": "facebook/dinov2-small"
+  },
+  "diffusion": {
+    "timesteps": 1000,
+    "sample_steps": 50,
+    "img2img_strength": 0.35,
+    "beta_start": 0.0001,
+    "beta_end": 0.02,
+    "prediction_type": "epsilon",
+    "denoiser_base_channels": 64,
+    "denoiser_res_blocks": 2,
+    "noise_weight": 1.0,
+    "structure_weight": 2.0
+  },
+  "train": {
+    "output_dir": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\runs\\endo_translate",
+    "epochs": 1,
+    "lr_g": 0.0002,
+    "lr_d": 0.0002,
+    "betas": [
+      0.5,
+      0.999
+    ],
+    "seed": 42,
+    "amp": true,
+    "grad_clip_norm": 1.0,
+    "log_every": 50,
+    "sample_every": 50,
+    "sample_items": 8,
+    "checkpoint_every": 1,
+    "resume": null,
+    "device": "auto"
+  }
+}

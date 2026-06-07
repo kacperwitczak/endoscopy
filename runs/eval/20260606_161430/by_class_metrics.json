@@ -1,0 +1,74 @@
+{
+  "classes": [
+    {
+      "class": "Ampulla of vater",
+      "count": 10,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\ampulla_of_vater.png"
+    },
+    {
+      "class": "Angiectasia",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\angiectasia.png"
+    },
+    {
+      "class": "Blood - fresh",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\blood___fresh.png"
+    },
+    {
+      "class": "Blood - hematin",
+      "count": 12,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\blood___hematin.png"
+    },
+    {
+      "class": "Erosion",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\erosion.png"
+    },
+    {
+      "class": "Erythema",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\erythema.png"
+    },
+    {
+      "class": "Foreign body",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\foreign_body.png"
+    },
+    {
+      "class": "Ileocecal valve",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\ileocecal_valve.png"
+    },
+    {
+      "class": "Lymphangiectasia",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\lymphangiectasia.png"
+    },
+    {
+      "class": "Normal clean mucosa",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\normal_clean_mucosa.png"
+    },
+    {
+      "class": "Polyp",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\polyp.png"
+    },
+    {
+      "class": "Pylorus",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\pylorus.png"
+    },
+    {
+      "class": "Reduced mucosal view",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\reduced_mucosal_view.png"
+    },
+    {
+      "class": "Ulcer",
+      "count": 16,
+      "grid": "runs\\eval\\20260606_161430\\by_class\\ulcer.png"
+    }
+  ]
+}

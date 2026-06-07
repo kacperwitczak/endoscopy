@@ -1,0 +1,58 @@
+{
+  "data": {
+    "capsule_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\kvasir-capsule-labeled-images\\labelled_images",
+    "classical_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\hyper-kvasir-labeled-images (1)\\labeled-images",
+    "image_size": 256,
+    "batch_size": 8,
+    "num_workers": 4,
+    "max_source_images": 1000,
+    "max_target_images": 1000,
+    "source_classes": [],
+    "target_classes": [],
+    "use_edge_condition": true,
+    "use_mask_condition": true,
+    "use_depth_condition": false
+  },
+  "model": {
+    "generator_in_channels": 5,
+    "generator_out_channels": 3,
+    "generator_base_channels": 64,
+    "generator_res_blocks": 4,
+    "discriminator_in_channels": 3,
+    "discriminator_base_channels": 64,
+    "use_spectral_norm": true
+  },
+  "losses": {
+    "gan_weight": 1.0,
+    "edge_weight": 10.0,
+    "felzenszwalb_weight": 0.0,
+    "dahe_weight": 0.0,
+    "color_weight": 2.0,
+    "target_color_weight": 1.0,
+    "identity_weight": 5.0,
+    "tv_weight": 0.01,
+    "dino_weight": 0.0,
+    "mask_losses": true,
+    "gan_mode": "lsgan",
+    "dino_model_id": "facebook/dinov2-small"
+  },
+  "train": {
+    "output_dir": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\runs\\endo_translate",
+    "epochs": 1,
+    "lr_g": 0.0002,
+    "lr_d": 0.0002,
+    "betas": [
+      0.5,
+      0.999
+    ],
+    "seed": 42,
+    "amp": true,
+    "grad_clip_norm": 1.0,
+    "log_every": 50,
+    "sample_every": 25,
+    "sample_items": 8,
+    "checkpoint_every": 1,
+    "resume": null,
+    "device": "auto"
+  }
+}

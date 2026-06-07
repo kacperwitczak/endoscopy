@@ -1,0 +1,61 @@
+{
+  "data": {
+    "capsule_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\kvasir-capsule-labeled-images\\labelled_images",
+    "classical_root": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\datasets\\hyper-kvasir-labeled-images (1)\\labeled-images",
+    "image_size": 256,
+    "batch_size": 8,
+    "num_workers": 4,
+    "max_source_images": null,
+    "max_target_images": null,
+    "source_classes": [],
+    "target_classes": [],
+    "target_exclude_classes": [
+      "dyed-lifted-polyps",
+      "dyed-resection-margins"
+    ],
+    "use_edge_condition": true,
+    "use_mask_condition": true,
+    "use_depth_condition": false
+  },
+  "model": {
+    "generator_in_channels": 5,
+    "generator_out_channels": 3,
+    "generator_base_channels": 64,
+    "generator_res_blocks": 4,
+    "discriminator_base_channels": 64,
+    "use_spectral_norm": true,
+    "feature_layers": [
+      0,
+      2,
+      4
+    ]
+  },
+  "losses": {
+    "gan_weight": 1.0,
+    "nce_weight": 10.0,
+    "nce_idt_weight": 1.0,
+    "nce_temperature": 0.07,
+    "num_patches": 256,
+    "mode": "fastcut",
+    "gan_mode": "lsgan"
+  },
+  "train": {
+    "output_dir": "C:\\Users\\kacpe\\source\\repos\\difussion_endo\\runs\\endo_cut_translate",
+    "epochs": 10,
+    "lr_g": 0.0002,
+    "lr_d": 0.0002,
+    "betas": [
+      0.5,
+      0.999
+    ],
+    "seed": 42,
+    "amp": true,
+    "grad_clip_norm": 1.0,
+    "log_every": 50,
+    "sample_every": 100,
+    "sample_items": 8,
+    "checkpoint_every": 1,
+    "resume": null,
+    "device": "auto"
+  }
+}
