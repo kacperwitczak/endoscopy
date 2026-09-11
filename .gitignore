@@ -72,12 +72,6 @@ Desktop.ini
 # Logs
 *.log
 
-# Model/checkpoint artifacts
-*.pt
-*.pth
-*.ckpt
-*.safetensors
-
 # Local generated outputs
 outputs/
 
