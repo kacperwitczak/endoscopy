@@ -1,0 +1,33 @@
+extends: ../degradation_defaults.yaml
+name: diffusion_target
+
+data:
+  batch_size: 2
+  num_workers: 2
+  source:
+    image_size: 128
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    image_size: 128
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true
+
+model:
+  name: diffusion_target
+  params:
+    base_channels: 64
+    res_blocks: 2
+    timesteps: 1000
+    beta_start: 0.0001
+    beta_end: 0.02
+
+training:
+  output_dir: runs/endo_pipeline
+  epochs: 100
+  lr: 0.0002
+  betas: [0.9, 0.999]
+  amp: true
+  amp_dtype: bf16
+  channels_last: true

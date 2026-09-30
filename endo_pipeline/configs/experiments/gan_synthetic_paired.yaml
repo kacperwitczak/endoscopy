@@ -1,0 +1,53 @@
+extends: ../degradation_defaults.yaml
+name: gan_synthetic_paired
+
+data:
+  mode: paired
+  paired_domain: target
+  batch_size: 4
+  num_workers: 2
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    image_size: 256
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true
+    transforms:
+      - name: resize_square
+        size: 256
+      - name: hflip
+        probability: 0.5
+    degradation:
+      enabled: true
+      mode: paired
+      probability: 1.0
+      capsule_fov: true
+      fisheye: true
+      blur: true
+      noise: true
+      color_cast: true
+      downsample: true
+
+model:
+  name: gan
+  params:
+    in_channels: 5
+    out_channels: 3
+    base_channels: 64
+    res_blocks: 4
+    discriminator_base_channels: 64
+
+losses:
+  gan_weight: 1.0
+  edge_weight: 10.0
+  identity_weight: 2.0
+  reconstruction_weight: 5.0
+
+training:
+  output_dir: runs/endo_pipeline
+  epochs: 6
+  lr_g: 0.0002
+  lr_d: 0.0002
+  amp: true
+  amp_dtype: bf16

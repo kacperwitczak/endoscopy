@@ -1,0 +1,67 @@
+extends: ../degradation_defaults.yaml
+name: smoke_fastcut
+
+data:
+  mode: unpaired
+  batch_size: 1
+  num_workers: 0
+  persistent_workers: false
+  drop_last: false
+  split:
+    validation_fraction: 0.0
+    test_fraction: 0.25
+    seed: 42
+  source:
+    name: capsule
+    root: datasets/kvasir-capsule-labeled-images/labelled_images
+    max_images: 4
+    image_size: 64
+    degradation:
+      enabled: true
+      mode: augment
+      probability: 1.0
+      fisheye: false
+      capsule_fov: true
+      blur: true
+      noise: true
+      color_cast: true
+      downsample: true
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    max_images: 4
+    image_size: 64
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+
+model:
+  name: fastcut
+  params:
+    in_channels: 5
+    out_channels: 3
+    base_channels: 16
+    res_blocks: 1
+    discriminator_base_channels: 16
+    feature_layers: [0, 2, 4]
+
+losses:
+  gan_weight: 1.0
+  nce_weight: 2.0
+  nce_idt_weight: 0.0
+  nce_temperature: 0.07
+  num_patches: 64
+
+training:
+  output_dir: runs/smoke
+  epochs: 1
+  lr: 0.0002
+  amp: true
+  amp_dtype: bf16
+  channels_last: true
+  log_every: 1
+  sample_every: 1
+  checkpoint_every: 1
+
+evaluation:
+  sample_items: 1
+  sample_steps: 8
+  img2img_strength: 0.65

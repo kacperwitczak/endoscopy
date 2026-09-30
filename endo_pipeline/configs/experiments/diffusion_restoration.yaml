@@ -1,0 +1,50 @@
+extends: ../degradation_defaults.yaml
+name: diffusion_restoration
+
+data:
+  batch_size: 2
+  num_workers: 2
+  source:
+    image_size: 128
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    image_size: 128
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true
+    degradation:
+      enabled: true
+      probability: 1.0
+      mode: paired
+      min_strength: 0.5
+      max_strength: 1.0
+      fisheye: true
+      capsule_fov: true
+      blur: true
+      noise: true
+      color_cast: true
+      downsample: true
+
+model:
+  name: diffusion_restoration
+  params:
+    control_channels: 5
+    base_channels: 64
+    res_blocks: 2
+    timesteps: 1000
+    beta_start: 0.0001
+    beta_end: 0.02
+
+training:
+  output_dir: runs/endo_pipeline
+  epochs: 100
+  lr: 0.0002
+  betas: [0.9, 0.999]
+  amp: true
+  amp_dtype: bf16
+  channels_last: true
+
+evaluation:
+  sample_steps: 80
+  img2img_strength: 0.65

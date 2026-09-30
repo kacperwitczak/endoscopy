@@ -1,0 +1,53 @@
+extends: ../degradation_defaults.yaml
+name: fastcut_synthetic
+
+data:
+  batch_size: 4
+  num_workers: 2
+  source:
+    name: capsule
+    root: datasets/kvasir-capsule-labeled-images/labelled_images
+    image_size: 256
+    degradation:
+      enabled: true
+      probability: 0.25
+      mode: augment
+      fisheye: false
+      blur: true
+      noise: true
+      color_cast: true
+      downsample: true
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    image_size: 256
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true
+    degradation:
+      enabled: false
+
+model:
+  name: fastcut
+  params:
+    in_channels: 5
+    out_channels: 3
+    base_channels: 64
+    res_blocks: 4
+    discriminator_base_channels: 64
+    feature_layers: [0, 2, 4]
+
+losses:
+  gan_weight: 1.0
+  nce_weight: 10.0
+  nce_idt_weight: 0.0
+  nce_temperature: 0.07
+  num_patches: 256
+
+training:
+  output_dir: runs/endo_pipeline
+  epochs: 5
+  lr: 0.0002
+  amp: true
+  amp_dtype: bf16
+  channels_last: true

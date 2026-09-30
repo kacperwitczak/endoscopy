@@ -74,6 +74,8 @@ Desktop.ini
 
 # Local generated outputs
 outputs/
+endo_pipeline/cache/
+endo_pipeline/runs/
 
 # Dataset images only. Sample images outside datasets stay trackable.
 datasets/**/*.jpg

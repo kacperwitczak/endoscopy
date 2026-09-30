@@ -1,0 +1,26 @@
+# Wspólna konfiguracja szans poszczególnych degradacji.
+#
+# Pliki eksperymentów dziedziczą ten fragment przez:
+#   extends: ../degradation_defaults.yaml
+#
+# Można nadpisać pojedynczą wartość w konkretnym eksperymencie. Scalanie jest
+# głębokie, więc nie trzeba kopiować całej mapy probabilities.
+data:
+  source:
+    degradation:
+      probabilities:
+        fisheye: 0.35
+        capsule_fov: 0.25
+        blur: 0.60
+        noise: 0.50
+        color_cast: 0.40
+        downsample: 0.30
+  target:
+    degradation:
+      probabilities:
+        fisheye: 0.35
+        capsule_fov: 0.25
+        blur: 0.60
+        noise: 0.50
+        color_cast: 0.40
+        downsample: 0.30

@@ -1,0 +1,7 @@
+numpy>=1.24
+Pillow>=9.5
+PyYAML>=6.0
+torch>=2.7
+torchvision>=0.22
+tqdm>=4.65
+pytest>=8.0

@@ -1,0 +1,11 @@
+name: hyperkvasir_artifact_preprocessing
+
+# Config jest niezależny od modelu. Cache może być współdzielony przez GAN,
+# CUT, FastCUT i inne eksperymenty używające tego samego zbioru oraz progów.
+datasets:
+  hyperkvasir:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "endo-pipeline"
+version = "0.1.0"
+description = "Modularny pipeline translacji obrazów endoskopowych."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "Pillow>=9.5",
+    "PyYAML>=6.0",
+    "torch>=2.7",
+    "torchvision>=0.22",
+    "tqdm>=4.65",
+]
+
+[project.scripts]
+endo-pipeline = "endo_pipeline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

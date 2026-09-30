@@ -1,0 +1,47 @@
+extends: ../degradation_defaults.yaml
+name: gan_baseline
+
+data:
+  batch_size: 4
+  num_workers: 2
+  source:
+    name: capsule
+    root: datasets/kvasir-capsule-labeled-images/labelled_images
+    image_size: 256
+    degradation:
+      enabled: false
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    image_size: 256
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+    artifact_removal:
+      enabled: true
+    degradation:
+      enabled: false
+
+model:
+  name: gan
+  params:
+    in_channels: 5
+    out_channels: 3
+    base_channels: 64
+    res_blocks: 4
+    discriminator_base_channels: 64
+    spectral_norm: true
+
+losses:
+  gan_weight: 1.0
+  edge_weight: 10.0
+  color_weight: 2.0
+  identity_weight: 5.0
+  tv_weight: 0.01
+
+training:
+  output_dir: runs/endo_pipeline
+  epochs: 100
+  lr_g: 0.0002
+  lr_d: 0.0002
+  amp: true
+  amp_dtype: bf16
+  channels_last: true

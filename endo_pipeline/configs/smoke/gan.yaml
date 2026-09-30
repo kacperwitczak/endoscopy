@@ -1,0 +1,67 @@
+extends: ../degradation_defaults.yaml
+name: smoke_gan
+
+data:
+  mode: unpaired
+  batch_size: 1
+  num_workers: 0
+  persistent_workers: false
+  drop_last: false
+  split:
+    validation_fraction: 0.0
+    test_fraction: 0.25
+    seed: 42
+  source:
+    name: capsule
+    root: datasets/kvasir-capsule-labeled-images/labelled_images
+    max_images: 4
+    image_size: 64
+    degradation:
+      enabled: true
+      mode: augment
+      probability: 1.0
+      fisheye: false
+      capsule_fov: true
+      blur: true
+      noise: true
+      color_cast: true
+      downsample: true
+  target:
+    name: hyperkvasir
+    root: datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    max_images: 4
+    image_size: 64
+    exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+
+model:
+  name: gan
+  params:
+    in_channels: 5
+    out_channels: 3
+    base_channels: 16
+    res_blocks: 1
+    discriminator_base_channels: 16
+
+losses:
+  gan_weight: 1.0
+  edge_weight: 5.0
+  color_weight: 1.0
+  identity_weight: 1.0
+  tv_weight: 0.01
+
+training:
+  output_dir: runs/smoke
+  epochs: 1
+  lr_g: 0.0002
+  lr_d: 0.0002
+  amp: true
+  amp_dtype: bf16
+  channels_last: true
+  log_every: 1
+  sample_every: 1
+  checkpoint_every: 1
+
+evaluation:
+  sample_items: 1
+  sample_steps: 8
+  img2img_strength: 0.65
