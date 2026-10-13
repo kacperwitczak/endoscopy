@@ -1,0 +1,22 @@
+source:
+  repository: https://github.com/ESandML/SSL4GIE.git
+  directory: third_party/ssl4gie
+  commit: 2c7f1227d2c7cd9150c76e0b6878d07f539eeed4
+runtime:
+  directory: assets/segmentation/runtime
+  packages:
+    segmentation-models-pytorch: 0.5.0
+    gdown: 5.2.0
+model:
+  architecture: DeepLabV3Plus
+  encoder: resnet50
+  pretraining: Hyperkvasir_mocov3
+  segmentation_training: Kvasir-SEG
+  classes: [polyp]
+  input_size: 224
+  checkpoint: assets/segmentation/ssl4gie_resnet50_hyperkvasir_mocov3_kvasir.pth
+  google_drive_id: 1eeaApBI3bOwNrxqL_HBG0AMbXEFndPb3
+  bytes: 320618821
+  sha256: a16f455372d5c5d3b9d81eaa7c1f02b43f6ced8f6eb9b14783db3e5d455a637c
+  weights_license: CC BY-NC-SA 4.0
+  authors_weights_url: https://drive.google.com/drive/folders/151BWqsjTV4PuGFxS20L0TpmUQ4DhhpU4

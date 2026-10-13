@@ -1,0 +1,8 @@
+-r requirements-data.txt
+torch>=2.4,<3
+torchvision>=0.19,<1
+scipy>=1.11
+scikit-image>=0.22
+scikit-learn>=1.4
+lpips>=0.1.4
+packaging

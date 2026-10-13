@@ -1,0 +1,55 @@
+name: fastcut_gastronet
+model: fastcut
+seed: 42
+device: cuda:0
+splits: data/splits/splits.json
+train_selection:
+  path: data/protocol/gan_diverse_train.json
+  caps:
+    Normal clean mucosa: 5000
+    Ileocecal valve: 1500
+    Reduced mucosal view: 1500
+  thumbnail_size: 16
+  minimum_rms_distance: 0.04
+preprocessing:
+  size: 256
+  crop_black_border: false
+  black_threshold: 12
+  border_occupancy: 0.1
+  horizontal_flip: false
+  max_crop_fraction: 0.03
+batch_size: 1
+workers: 4
+pin_memory: true
+validation_batch_size: 1
+epochs: 1
+sample_every: 1
+sample_every_steps: 100
+sample_count: 32
+save_every: 0
+log_every: 25
+history_every: 25
+max_loss: 100000.0
+generator:
+  type: gastronet_rae
+  weights: assets/weights/dinov2.pth
+  weights_sha256: 20ab749ec4bfdd53a79fc82784d04d9480d87d9f122b877d0f20c6f40aabdc44
+  assets_lock: rae_models.lock.yaml
+  decoder_checkpoint: outputs/checkpoints/gastronet_rae_decoder_continued/best.pt
+  decoder_checkpoint_sha256: fa1dfe20bd50e6c5140ee96c5b4849615ea219e2b27bbc9dae8c19169c10bae8
+  encoder_size: 336
+  layers:
+  - 11
+  precision: bf16
+  gradient_checkpointing: true
+upstream:
+  lr: 2.0e-06
+  nce_layers: '11'
+  lambda_NCE: 10.0
+  nce_idt: false
+  flip_equivariance: true
+  n_epochs: 1
+  n_epochs_decay: 0
+losses:
+  lambda_edge: 10.0
+  lambda_identity: 1.0

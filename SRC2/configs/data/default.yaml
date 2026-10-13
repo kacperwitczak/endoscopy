@@ -1,0 +1,23 @@
+seed: 42
+domains:
+  CE:
+    root: ../datasets/kvasir-capsule-labeled-images/labelled_images
+    kind: capsule
+  ENDO:
+    root: ../datasets/hyper-kvasir-labeled-images (1)/labeled-images
+    kind: hyperkvasir
+audit_workers: 8
+preprocessing:
+  size: 256
+  crop_black_border: false
+  black_threshold: 12
+  border_occupancy: 0.1
+  horizontal_flip: false
+  max_crop_fraction: 0.03
+split:
+  ratios:
+  - 0.75
+  - 0.125
+  - 0.125
+  require_group_ids: true
+metadata_csv: null

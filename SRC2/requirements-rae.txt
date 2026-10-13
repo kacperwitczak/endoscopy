@@ -1,0 +1,4 @@
+# Common inference dependency; existing torch/torchvision installation is reused.
+# scripts/setup.py --component rae installs Transformers 4.56.2 and its HF dependencies in
+# assets/rae/runtime with --no-deps; do not downgrade the shared venv.
+safetensors>=0.6,<1

@@ -1,0 +1,27 @@
+name: polyp_segmentation
+seed: 42
+device: cuda:0
+assets_lock: segmentation_models.lock.yaml
+threshold: 0.5
+translation_checkpoint: outputs/pilots/fastcut_gastronet_seed42_20261007T204245987034Z/checkpoints/latest.pt
+reconstruction:
+  type: gastronet_rae
+  weights: assets/weights/dinov2.pth
+  weights_sha256: 20ab749ec4bfdd53a79fc82784d04d9480d87d9f122b877d0f20c6f40aabdc44
+  decoder_checkpoint: outputs/checkpoints/gastronet_rae_decoder_continued/best.pt
+  decoder_checkpoint_sha256: fa1dfe20bd50e6c5140ee96c5b4849615ea219e2b27bbc9dae8c19169c10bae8
+  assets_lock: rae_models.lock.yaml
+  encoder_size: 336
+  layers: [11]
+  precision: bf16
+  gradient_checkpointing: false
+selection:
+  splits: data/splits/splits.json
+  split: train
+  exploratory_train: true
+  exclude_translator_training_images: true
+  per_class: 8
+  ce_labels: [Polyp, Normal clean mucosa, Erosion, Ulcer, Blood - fresh, Angiectasia]
+  endo_control_split: validation
+  endo_control_labels: [polyps, cecum]
+gallery_rows: 4

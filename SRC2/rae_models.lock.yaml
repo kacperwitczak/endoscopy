@@ -1,0 +1,58 @@
+source:
+  repository: https://github.com/bytetriper/RAE
+  directory: third_party/rae
+  commit: a4d18c4db766419cbe7cb8c02cd9f7ceb0ec9041
+runtime:
+  directory: assets/rae/runtime
+  packages:
+    transformers: 4.56.2
+    huggingface-hub: 0.35.3
+    tokenizers: 0.22.2
+model:
+  encoder_directory: assets/rae/encoder
+  decoder: assets/rae/decoder/model.pt
+  stats: assets/rae/stats/stat.pt
+  upstream_config: configs/stage1/pretrained/DINOv2-B.yaml
+assets:
+- repository: nyu-visionx/RAE-collections
+  revision: 1be4f03273523431f099a934da4cf1940dc6039f
+  filename: decoders/dinov2/wReg_base/ViTXL_n08/model.pt
+  url: https://huggingface.co/nyu-visionx/RAE-collections/resolve/1be4f03273523431f099a934da4cf1940dc6039f/decoders/dinov2/wReg_base/ViTXL_n08/model.pt
+  destination: assets/rae/decoder/model.pt
+  bytes: 1661589814
+  sha256: 5fedf7c9660476a709e122cef18385c917532914a23f034388e1c1a52bde2be6
+- repository: nyu-visionx/RAE-collections
+  revision: 1be4f03273523431f099a934da4cf1940dc6039f
+  filename: stats/dinov2/wReg_base/imagenet1k/stat.pt
+  url: https://huggingface.co/nyu-visionx/RAE-collections/resolve/1be4f03273523431f099a934da4cf1940dc6039f/stats/dinov2/wReg_base/imagenet1k/stat.pt
+  destination: assets/rae/stats/stat.pt
+  bytes: 787533
+  sha256: 84ede66def5e6e3f25679334dc89cf63b12aacb99cbf0f5ae7ed4ad3187f7e59
+- repository: facebook/dinov2-with-registers-base
+  revision: a1d738ccfa7ae170945f210395d99dde8adb1805
+  filename: config.json
+  url: https://huggingface.co/facebook/dinov2-with-registers-base/resolve/a1d738ccfa7ae170945f210395d99dde8adb1805/config.json
+  destination: assets/rae/encoder/config.json
+  bytes: 1002
+  sha256: 6af60aa760138fc90db0ba37b7701730b140b9bf1742514412d03050e72bf7e0
+- repository: facebook/dinov2-with-registers-base
+  revision: a1d738ccfa7ae170945f210395d99dde8adb1805
+  filename: preprocessor_config.json
+  url: https://huggingface.co/facebook/dinov2-with-registers-base/resolve/a1d738ccfa7ae170945f210395d99dde8adb1805/preprocessor_config.json
+  destination: assets/rae/encoder/preprocessor_config.json
+  bytes: 436
+  sha256: 14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828
+- repository: facebook/dinov2-with-registers-base
+  revision: a1d738ccfa7ae170945f210395d99dde8adb1805
+  filename: model.safetensors
+  url: https://huggingface.co/facebook/dinov2-with-registers-base/resolve/a1d738ccfa7ae170945f210395d99dde8adb1805/model.safetensors
+  destination: assets/rae/encoder/model.safetensors
+  bytes: 346358296
+  sha256: 7a6f7b3b9fa4b8732e707476a03cd6cdce210048582f21aafb7991c17d98e362
+- repository: facebook/dinov2-with-registers-base
+  revision: a1d738ccfa7ae170945f210395d99dde8adb1805
+  filename: README.md
+  url: https://huggingface.co/facebook/dinov2-with-registers-base/resolve/a1d738ccfa7ae170945f210395d99dde8adb1805/README.md
+  destination: assets/rae/encoder/README.md
+  bytes: 3571
+  sha256: 1067418bc733120ae41f27b02794142e12de474e91bc6e4687ab13dd22c65dee

@@ -1,0 +1,93 @@
+name: gastronet_reconstruction
+training_mode: streaming
+seed: 42
+device: cuda:0
+splits: data/splits/reconstruction.json
+# Prepared once by prepare_data.py --action preprocess; reused by every run.
+preprocessed_cache: data/cache/reconstruction_rgb256_fullframe_v1
+train_selection:
+  path: data/protocol/reconstruction_diverse_train.json
+  caps:
+    Normal clean mucosa: 5000
+    Ileocecal valve: 1500
+    Reduced mucosal view: 1500
+  thumbnail_size: 16
+  minimum_rms_distance: 0.04
+# null = all training/validation images, no class caps.
+train_per_class: null
+validation_per_class: null
+balanced_extra_fraction: 0.25
+augmentation:
+  vertical_flip: true
+batch_size: 4
+accumulation_steps: 12
+workers: 4
+epochs: 4
+steps: null
+gradient_clip_norm: 1.0
+evaluate_every_epochs: 1
+# Small visual check at startup; full validation selects checkpoints after epochs.
+# Set full to evaluate the untrained initializer on the whole validation split.
+initial_validation: preview
+sample_per_class: 8
+sample_every_updates: 100
+sample_count: 32
+log_every: 10
+profiling:
+  enabled: true
+  every_updates: 50
+  warmup_updates: 3
+save_every_updates: 500
+ema_decay: 0.0
+max_loss: 100000.0
+noise_tau: 0.0
+export_decoder: outputs/checkpoints/gastronet_rae_decoder_scaled/best.pt
+preprocessing:
+  # Preserve the full field in train and validation; letterbox rectangular images.
+  geometry: pad
+  size: 256
+  crop_black_border: false
+  black_threshold: 12
+  border_occupancy: 0.1
+  horizontal_flip: true
+  max_crop_fraction: 0.0
+generator:
+  type: gastronet_rae
+  weights: assets/weights/dinov2.pth
+  weights_sha256: 20ab749ec4bfdd53a79fc82784d04d9480d87d9f122b877d0f20c6f40aabdc44
+  # No decoder_checkpoint: initialize from the official pretrained ViTXL.
+  assets_lock: rae_models.lock.yaml
+  encoder_size: 224
+  input_resize: bicubic
+  layers:
+  - 11
+  precision: bf16
+  gradient_checkpointing: true
+  affine_free_norm: true
+# New training from official RAE weights; medical-data adaptation uses lower LR,
+# full-frame 256px target -> 224px encoder -> native 256px decoder output,
+# accumulation, no latent noise and decoder-only reconstruction losses.
+optimizer:
+  lr: 2.0e-05
+  betas: [0.9, 0.95]
+  weight_decay: 0.0
+scheduler:
+  type: cosine
+  warmup_epochs: 1
+  decay_end_epoch: 16
+  base_lr: 2.0e-05
+  final_lr: 2.0e-06
+  warmup_from_zero: true
+losses:
+  lambda_l1: 1.0
+  lambda_ssim: 0.0
+  lambda_edge: 0.0
+  lambda_lpips: 1.0
+# Match the VGG LPIPS backbone used by official stage 1.
+perceptual:
+  net: vgg
+  version: '0.1'
+  backbone: assets/perceptual/vgg16-397923af.pth
+  backbone_sha256: 397923af8e79cdbb6a7127f12361acd7a2f83e06b05044ddf496e83de57a5bf0
+  calibration: assets/perceptual/lpips_vgg_v0.1.pth
+  calibration_sha256: a78928a0af1e5f0fcb1f3b9e8f8c3a2a5a3de244d830ad5c1feddc79b8432868

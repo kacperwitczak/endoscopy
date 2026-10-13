@@ -1,0 +1,11 @@
+-r requirements-models.txt
+# Shared inference dependencies. SMP and gdown are installed by setup.py
+# into the pinned assets/segmentation/runtime directory, not into this venv.
+timm>=0.9,<2
+huggingface-hub>=0.24,<2
+safetensors>=0.3.1,<1
+tqdm>=4.42.1,<5
+requests[socks]>=2.31,<3
+beautifulsoup4>=4.12,<5
+filelock>=3.12,<4
+matplotlib>=3.8,<4

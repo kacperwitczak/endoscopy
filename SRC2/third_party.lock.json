@@ -1,0 +1,4 @@
+{
+  "cut": {"url": "https://github.com/taesungp/contrastive-unpaired-translation.git", "commit": "b3ac297708dfb6f7589d04662277e53c0d579c27"},
+  "cyclegan": {"url": "https://github.com/junyanz/pytorch-CycleGAN-and-pix2pix.git", "commit": "2a7afba2895d52556dd5dfe07e8555ef657ced6f"}
+}
