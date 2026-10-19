@@ -15,7 +15,9 @@ from src.utils.config import load_settings
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--task", choices=("content", "polyp", "reconstruction"), default="content"
+        "--task",
+        choices=("content", "polyp", "reconstruction", "cycle"),
+        default="content",
     )
     parser.add_argument(
         "--config", help="YAML configuration for frozen polyp comparison"
@@ -39,6 +41,9 @@ if __name__ == "__main__":
         help="Reconstruction: trained decoder export, defaults to config export_decoder",
     )
     parser.add_argument(
+        "--checkpoint", help="CycleDiff training checkpoint or inference export"
+    )
+    parser.add_argument(
         "--split",
         choices=("validation", "test"),
         default="validation",
@@ -51,6 +56,22 @@ if __name__ == "__main__":
         help="Reconstruction images per class; 0 means whole split",
     )
     args = parser.parse_args()
+    if args.task == "cycle":
+        if not args.config or not args.checkpoint or args.mapping:
+            parser.error("cycle requires --config and --checkpoint")
+        from src.evaluation.cyclediff import evaluate_cycle
+
+        print(
+            evaluate_cycle(
+                args.checkpoint,
+                load_settings(args.config),
+                args.split,
+                args.output,
+                args.device,
+                args.per_class,
+            )
+        )
+        sys.exit(0)
     if args.task == "reconstruction":
         if not args.config or args.mapping or args.perceptual_config:
             parser.error(

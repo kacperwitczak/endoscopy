@@ -16,5 +16,7 @@ assets/encoders/*.pt
 assets/rae/
 .archive/
 .tools/
+tmp/
+output/
 assets/perceptual/
 assets/segmentation/

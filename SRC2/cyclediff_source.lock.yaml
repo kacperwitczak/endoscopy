@@ -1,0 +1,6 @@
+repository: https://github.com/ZouShilong1024/CycleDiff.git
+commit: 5be2319967088d4efda193f6829cfb26bffb9b60
+directory: third_party/cyclediff
+paper: https://arxiv.org/abs/2508.06625v3
+reference_sampler: ddm/ddm_const_ode_2.py
+reference_training: train_uncond_ldm_cycle.py

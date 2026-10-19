@@ -1,0 +1,104 @@
+name: cyclediff_gastronet
+training_mode: cyclediff
+seed: 42
+device: cuda:0
+splits: data/splits/reconstruction.json
+train_selection:
+  path: data/protocol/reconstruction_diverse_train.json
+  caps:
+    Normal clean mucosa: 5000
+    Ileocecal valve: 1500
+    Reduced mucosal view: 1500
+  thumbnail_size: 16
+  minimum_rms_distance: 0.04
+exclude_endo_classes: [dyed-lifted-polyps, dyed-resection-margins]
+rgb_cache: data/cache/reconstruction_rgb256_fullframe_v1
+latent_cache: data/cache/cyclediff_gastronet_latents_v1
+cache_batch_size: 2
+preprocessing:
+  geometry: pad
+  size: 256
+  crop_black_border: false
+  horizontal_flip: false
+  max_crop_fraction: 0.0
+generator:
+  type: gastronet_rae
+  weights: assets/weights/dinov2.pth
+  weights_sha256: 20ab749ec4bfdd53a79fc82784d04d9480d87d9f122b877d0f20c6f40aabdc44
+  decoder_checkpoint: outputs/checkpoints/gastronet_rae_decoder_scaled/best.pt
+  decoder_checkpoint_sha256: 46293789d47792053fd6914ee0373588b1889f1989e87899395913ac356b9f27
+  assets_lock: rae_models.lock.yaml
+  encoder_size: 224
+  input_resize: bicubic
+  layers: [11]
+  precision: bf16
+  gradient_checkpointing: true
+  affine_free_norm: true
+dit:
+  channels: 768
+  grid: 16
+  hidden_size: [384, 1024]
+  depth: [12, 2]
+  heads: [6, 16]
+  checkpointing: true
+translator:
+  channels: 768
+  width: 768
+  depth: 4
+  heads: 12
+  grid: 16
+  checkpointing: true
+discriminator:
+  channels: 768
+  width: 128
+batch_size: 32
+accumulation_steps: 1
+precision: bf16
+gradient_clip_norm: 1.0
+pretrain_updates: 5000
+joint_updates: 5000
+warmup_updates: 100
+optimizer:
+  diffusion_lr: 1.0e-4
+  joint_diffusion_lr: 1.0e-5
+  translator_lr: 2.0e-4
+  discriminator_lr: 2.0e-4
+ema_decay: 0.0
+ema_copy_updates: 1000
+diffusion:
+  shifted: true
+  time_epsilon: 1.0e-4
+losses:
+  diffusion: 0.05
+  adversarial: 1.0
+  cycle: 10.0
+  identity: 5.0
+  structure: 0.5
+  dcl: 0.02
+  temperature: 0.1
+log_every: 10
+sample_every: 500
+sample_per_class: 2
+validation_every: 5000
+validation_batch_size: 2
+save_every: 5000
+profiling:
+  enabled: true
+  every_updates: 50
+  warmup_updates: 3
+sampling:
+  steps: 100
+  preview_steps: 20
+perceptual:
+  net: vgg
+  version: '0.1'
+  backbone: assets/perceptual/vgg16-397923af.pth
+  backbone_sha256: 397923af8e79cdbb6a7127f12361acd7a2f83e06b05044ddf496e83de57a5bf0
+  calibration: assets/perceptual/lpips_vgg_v0.1.pth
+  calibration_sha256: a78928a0af1e5f0fcb1f3b9e8f8c3a2a5a3de244d830ad5c1feddc79b8432868
+# Separate decoder-only run, invoked explicitly with --phase robustness.
+robustness:
+  base_config: configs/experiments/gastronet_reconstruction.yaml
+  epochs: 1
+  noise_tau: 0.05
+  lr: 2.0e-6

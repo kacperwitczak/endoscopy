@@ -2,6 +2,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from src.utils.atomic_io import atomic_write_text
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -46,24 +48,13 @@ def load_config(path):
 def write_yaml(path, value):
     import yaml
 
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        yaml.safe_dump(value, sort_keys=False, allow_unicode=True), encoding="utf-8"
-    )
-    temporary.replace(path)
+    atomic_write_text(path, yaml.safe_dump(value, sort_keys=False, allow_unicode=True))
 
 
 def write_json(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(
-        json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False),
-        encoding="utf-8",
+    atomic_write_text(
+        path, json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False)
     )
-    temporary.replace(path)
 
 
 def digest(value):

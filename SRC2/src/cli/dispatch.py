@@ -9,6 +9,10 @@ ROUTES = {
         "--action",
         "audit",
         {
+            "cycle_latents": (
+                "data_cycle_latents",
+                "One-time frozen GastroNet latent cache for CycleDiff",
+            ),
             "audit": ("data_audit", "Audit images and create shared splits"),
             "splits": ("data_splits", "Rebuild splits from the existing audit"),
             "pilot": ("data_pilot", "Prepare a small training-only sample"),
@@ -30,6 +34,10 @@ ROUTES = {
         "--component",
         "upstream",
         {
+            "cyclediff": (
+                "setup_cycle",
+                "Pinned CycleDiff reference sources and dependencies",
+            ),
             "upstream": ("setup_upstream", "Pinned CUT/FastCUT/CycleGAN sources"),
             "rae": ("setup_rae", "Official RAE decoder and its isolated runtime"),
             "encoder": (
@@ -46,6 +54,10 @@ ROUTES = {
         "--kind",
         "batch",
         {
+            "cycle": (
+                "check_cycle",
+                "Bounded CycleDiff pretrain/joint smoke and memory test",
+            ),
             "batch": ("check_batch", "Measure GAN/decoder batch memory and throughput"),
             "gan": ("check_gan", "Synthetic CUT/FastCUT/CycleGAN save/load/step test"),
             "gastronet": (

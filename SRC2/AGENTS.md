@@ -32,9 +32,44 @@ automatycznie — projekt został świadomie uproszczony.
 
   patologii/segmentacji, automatycznego ablation study ani grid search bez
 
-  nowego polecenia użytkownika. Diffusion, DiT i Schrödinger Bridge nie należą
+  nowego polecenia użytkownika. Schrödinger Bridge nie należy
 
   do obecnej implementacji.
+
+- Rozszerzenie autoryzowane 2026-10-13: niezależny CycleDiff-RAE do CE -> ENDO
+  z dwiema dyfuzjami DiT, translatorami i dyskryminatorami w latentach GastroNet.
+  Nie myl CycleDiff (2508.06625) z CycleDiffusion (2210.05559). Lokalna adaptacja
+  używa przypiętych źródeł CycleDiff i RAE bez modyfikowania third_party.
+  Config cyclediff_gastronet.yaml nie zmienia dotychczasowego treningu dekodera.
+  Encoder/decoder pozostają zamrożone w pretrain/joint; decoder robustness jest
+  osobnym, ręcznie uruchamianym treningiem L1+LPIPS i osobnym eksportem.
+  Latenty 768x16x16 zachowują kontrakt wyuczonego dekodera. Nie obcinaj ich
+  do [-1,1], nie stosuj statystyk ImageNet ani osobnej normalizacji domen.
+  Jednorazowy cache zawiera cztery faktycznie zakodowane orientacje train,
+  tylko oryginały validation/test. Trening cache nie generuje. Splity i wybór
+  train pochodzą z rekonstrukcji, ENDO wyklucza dwie klasy dyed zgodnie z YAML.
+  Zapis cache latentów jest sekwencyjny, bez mmap całego wyjścia: synchronizacja
+  co 32 obrazy i build_progress.json po zapisie danych. Wznawiaj tylko zgodny
+  kontrakt; stary cache bez postępu wymaga jawnego --recover-partial, skanu
+  porcjami i sprawdzenia zakodowanych przykładów kontrolnych. Nie uznawaj
+  pełnego rozmiaru pliku za dowód poprawnego ukończenia. Przygotowanie cache
+  zwalnia niewykorzystywany dekoder z pamięci; nie zmienia jego zapisanych wag.
+  Niesparowane obrazy CE i ENDO nie są celami wzajemnego L1/LPIPS.
+  Jawne --phase joint --initialize <checkpoint> może przejąć wagi i EMA
+  również z wcześniejszego pretrain (co najmniej jedna ukończona aktualizacja).
+  To nowy eksperyment z nowymi optymalizatorami i harmonogramem; zapisz
+  initialization.json z pochodzeniem i liczbą aktualizacji źródła. Sprawdzaj
+  konfigurację, dane, foundation i środowisko; zmiana source_digest jest
+  dozwolona tylko dla tej inicjalizacji, nie dla ścisłego --resume.
+  Przy nowym --initialize dozwolone są też ustawienia podglądów i wyłączenie
+  EMA (wtedy przejmij live weights, bez przywracania jej kopii). Decyzja
+  2026-10-14: CycleDiff ema_decay: 0.0, sample_per_class: 2 ze stałej walidacji,
+  bez globalnego limitu próbek; preferuj różne znane nagrania. Klasy z jednym
+  obrazem pokaż raz, bez duplikowania ani pobierania przykładów z train/test.
+  Zachowaj pełny przepływ gradientów z translacji do obu DiT-ów, izolację
+  kroków dyskryminatorów oraz rzeczywiste accumulation. Loss struktury latentów
+  zastępuje obrazowy VGG; przesunięty czas i poprawny Euler z delta-t są jawnymi
+  adaptacjami, nie deklaracją bitowej zgodności z eksperymentem autorów.
 
 - Zachowuj rozdzielenie danych, modeli, lossów, treningu, ewaluacji i narzędzi.
 

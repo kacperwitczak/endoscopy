@@ -122,6 +122,14 @@ class GastroNetRAE(nn.Module):
             rgb * 2 - 1
         )  # raw RGB; training penalizes overshoot, previews clip only for PNG
 
+    def encode(self, image):
+        """Public latent contract, identical to the reconstruction feature path."""
+        return self(image, layers=[11], encode_only=True)[0]
+
+    def decode(self, latent):
+        """Native decoder geometry; no latent clipping or additional normalization."""
+        return self.decode_latent(latent, self.encoder_size // 14 * 16)
+
     def forward(self, image, layers=None, encode_only=False):
         chosen = list(layers) if encode_only else [11]
         if (

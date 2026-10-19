@@ -22,7 +22,16 @@ def main():
     )
     parser.add_argument("--device")
     parser.add_argument(
-        "--steps", type=int, help="Override decoder-training steps only"
+        "--phase",
+        choices=("all", "pretrain", "joint", "robustness"),
+        help="CycleDiff phase only",
+    )
+    parser.add_argument(
+        "--initialize",
+        help="CycleDiff: early or completed pretrain checkpoint for a new joint run",
+    )
+    parser.add_argument(
+        "--steps", type=int, help="Limit decoder or CycleDiff training updates"
     )
     parser.add_argument(
         "--check-only",
@@ -34,6 +43,15 @@ def main():
     )
     args = parser.parse_args()
     config = load_settings(args.config)
+    if config.get("training_mode") == "cyclediff":
+        from src.cli.cyclediff import train_cycle_cli
+
+        run = train_cycle_cli(config, args)
+        if run is not None:
+            print(run)
+        return
+    if args.phase or args.initialize:
+        parser.error("--phase and --initialize apply only to CycleDiff")
     if "model" in config:
         if args.steps is not None or args.check_only or args.smoke:
             parser.error(
