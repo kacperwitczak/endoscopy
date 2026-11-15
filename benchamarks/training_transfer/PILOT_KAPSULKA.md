@@ -23,7 +23,7 @@ Zacznij od Kvasir-Capsule i HyperKvasir. Punkty kontrolne przed deduplikacją to
    sample_id,group_id,study_id,dataset,domain,image,mask,anatomy,split
    ```
 
-4. Uruchom kontrolę pełnych plików. Zapisz liczby klatek i grup według domeny, klasy i roli, liczbę odrzuconych kopii i SHA-256 manifestu. Przy brakującej klasie popraw przydział całych grup przed treningiem. Ten sam manifest obowiązuje dla wszystkich metod i seedów.
+4. Jeśli zaczynasz od nowego inwentarza, pierwszy przydział możesz wygenerować poleceniem `python -m benchamarks split benchamarks/data/pilot_capsule_inventory.csv benchamarks/data/pilot_capsule_splits.csv --seed 42`. Przy istniejącym podziale przejdź bezpośrednio do kontroli poniżej. Zapisz liczby klatek i grup według domeny, klasy i roli, liczbę odrzuconych kopii i SHA-256 manifestu. Przy brakującej klasie popraw przydział całych grup przed treningiem, zachowując przydziały wykorzystane już przez translatory. Ten sam manifest obowiązuje dla wszystkich metod i seedów.
 
    ```sh
    python -m benchamarks check benchamarks/data/pilot_capsule_splits.csv --files
