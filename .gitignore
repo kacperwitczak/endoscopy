@@ -84,3 +84,5 @@ datasets/**/*.png
 datasets/**/*.bmp
 datasets/**/*.tif
 datasets/**/*.tiff
+datasets/**/*.csv
+runs/**/*.png

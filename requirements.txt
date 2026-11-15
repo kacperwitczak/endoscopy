@@ -7,8 +7,9 @@ pillow
 matplotlib
 seaborn
 tqdm
-torch
-torchvision
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.14.0+cu126
+torchvision==0.29.0+cu126
 transformers
 accelerate
 huggingface-hub
@@ -17,3 +18,4 @@ diffusers
 kornia
 scikit-image
 timm
+PyYAML
