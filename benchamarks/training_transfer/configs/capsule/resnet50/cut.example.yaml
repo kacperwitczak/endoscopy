@@ -1,0 +1,25 @@
+# Szablon: najpierw uzupełnij checkpoint i grupy rzeczywistego generatora classic_to_capsule.
+manifest: ../../../../data/pilot_capsule_splits.csv
+output_root: ../../../outputs/capsule/resnet50/imagenet1k_v2/cut
+task: anatomy
+classes: [pyloric_region, ileocecal_region]
+targets: [capsule]
+variants: [native, raw_mix, translated_mix]
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
+seeds: [42, 43, 44]
+device: auto
+image_size: 224
+bootstrap_repeats: 1000
+translator:
+  kind: cut
+  checkpoints:
+    classic_to_capsule: ../../../../weights/cut/REPLACE_CHECKPOINT_ID/classic_to_capsule.pt
+  fit_groups:
+    classic_to_capsule: ../../../../weights/cut/REPLACE_CHECKPOINT_ID/classic_to_capsule.groups.json
+training:
+  batch_size: 8
+  epochs: 10
+  steps_per_epoch: 100
+  lr: 0.0003

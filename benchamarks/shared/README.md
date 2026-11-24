@@ -6,7 +6,9 @@ Oba protokoły czytają ten sam zatwierdzony manifest i korzystają z tej samej 
 
 Podział grup, znaczenie pól i proporcje opisuje [instrukcja dla zespołu danych](../SPLITY.md). Po wygenerowaniu manifestu sprawdź liczbę grup dla każdej klasy i roli. Komenda `check --files` odczytuje pliki, sprawdza duplikaty zdekodowanych obrazów oraz rozmiary masek i liczy grupy z klatkami dodatnimi i ujemnymi. Ponownie zakodowane ujęcia i sąsiadujące klatki wymagają identyfikacji na etapie przygotowania inwentarza.
 
-`task: anatomy` używa ResNet-50, a `classes` ustala kolejność klas. `task: segmentation` używa FCN z ResNet-50 i jednym logitem polipa. Maski muszą być w geometrii oryginału. Eksperci przygotowywani przez benchmark startują od losowej inicjalizacji. Domyślny próg segmentacji wynosi 0,5. Parametry treningu są punktem wyjścia do strojenia na walidacji.
+`task: anatomy` używa architektury wybranej w `model.architecture` (obecnie `resnet50`), a `classes` ustala kolejność klas. `model.weights: IMAGENET1K_V2` inicjalizuje ResNet-50 wagami ImageNet i zastępuje jego warstwę wyjściową warstwą dla wybranych klas. Cały model jest trenowany. `model.weights: null` oznacza losową inicjalizację; brak sekcji `model` zachowuje wcześniejsze zachowanie (ResNet-50 od zera). Pilot kapsułkowy jawnie wybiera ImageNet. Architektura i inicjalizacja są zapisane w checkpointach i `results.json`; przy odczycie sprawdzamy ich zgodność. Odczyt wytrenowanego checkpointu nie pobiera ponownie wag ImageNet.
+
+`task: segmentation` używa FCN z ResNet-50 i jednym logitem polipa, z losową inicjalizacją. Maski muszą być w geometrii oryginału. Domyślny próg segmentacji wynosi 0,5. Parametry treningu są punktem wyjścia do strojenia na walidacji.
 
 ### Translatory
 

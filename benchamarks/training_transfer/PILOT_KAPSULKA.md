@@ -2,6 +2,10 @@
 
 **Zadanie dla modelu wykonawczego.** Pracuj na serwerze z obrazami. Przygotuj jeden manifest, wytrenuj klasyfikatory i porównaj ich wyniki na jednym zamkniętym teście kapsułkowym. Użyj modułu `benchamarks.training_transfer`. Zmierz, o ile zmienia się macro-F1 na kapsułce, gdy te same klasyczne obrazy treningowe zastępujesz ich wersjami przetłumaczonymi przez nasze modele.
 
+**Ustalenie z 2026-11-15:** zaczynamy od ResNet-50 inicjalizowanego wagami ImageNet `IMAGENET1K_V2`, z nową warstwą dla dwóch klas i treningiem całego modelu. Kolejne architektury dodamy później. Warianty są niezależnymi treningami od tej samej inicjalizacji, nie kolejnymi etapami douczania. Konfiguracje są w `configs/capsule/<architektura>/`, a wyniki w `outputs/capsule/<architektura>/<inicjalizacja>/<metoda>/`. [Struktura i polecenia](README.md)
+
+**Bieżące uruchomienie eksploracyjne (decyzja użytkownika z 2026-11-15):** rozłączność względem danych translatora nie blokuje uruchomienia. Używamy `cyclediff_image_signal_D_20261027T113458146818Z/checkpoints/best.pt` z gałęzi `codex/gastronet-cyclediff-rae` (kod `572a0f2`), bez późniejszych wariantów deformacji geometrycznych. Kierunek `ENDO_TO_CE`, 100 kroków inferencji, translacje klasycznego `expert_train` zapisane raz dla wszystkich seedów. Kapsułkowe train/validation/test pochodzą z istniejącego podziału rekonstrukcji i pozostają rozłączne po nagraniach. Konfiguracja: `configs/capsule/resnet50/cyclediff_D.yaml`. Wyniki jawnie oznaczają dopuszczone pokrywanie danych translatora; poniższy docelowy protokół rozłączności pozostaje wymaganiem przyszłego kontrolowanego porównania.
+
 ## 1. Wybierz obrazy dwóch okolic anatomicznych
 
 | Wartość `anatomy` w CSV | Kvasir-Capsule (`capsule`) | HyperKvasir (`classic`) | Kvasir v2, jeśli używasz tego wydania |
@@ -16,6 +20,7 @@ Zacznij od Kvasir-Capsule i HyperKvasir. Punkty kontrolne przed deduplikacją to
 ## 2. Przygotuj i zamroź podział
 
 1. Odszukaj obrazy, etykiety, metadane oraz używane wcześniej podziały translatorów. Powiąż kapsułkowe pliki z `video_id` i numerem klatki z metadanych lub oficjalnych CSV. Dopasuj po identyfikatorze nagrania i klatki również wtedy, gdy archiwum ma rozszerzenie PNG, a CSV podaje JPG. W HyperKvasir sprawdź kolumnę `Finding` i kategorię `anatomical-landmarks`. Ujednolić trzeba jedynie zapis nazw, np. wielkość liter i łączniki.
+   Lokalizacje dostępne na `des01` oraz istniejące splity GAN i rekonstrukcji zapisano w [inwentarzu źródeł](../data/pilot_capsule_sources.yaml). Katalog `kvasir-capsule` wskazuje właściwe obrazy; osobny `kvasir_capsule` jest pusty. Inwentarz nie zastępuje audytu grup i manifestu.
 2. Stosuj istniejący globalny przydział grup, jeśli jest na serwerze. W przeciwnym razie przygotuj podział według [protokołu grup i ról](../SPLITY.md). Grupuj po pacjencie, a przy braku takiego identyfikatora po badaniu lub nagraniu. Duplikaty i bliskie kopie między wydaniami rozwiąż przed przydziałem. UUID pojedynczego zdjęcia HyperKvasir sam nie identyfikuje badania. Jeśli brakuje powiązań dla klasycznych zdjęć, można użyć nieprzypisanej kolekcji wyłącznie jako dawcy w `expert_train`, z jednym jawnym identyfikatorem zbiorczym dla nieznanego pochodzenia. Odnotuj ten poziom grupowania i sprawdź pochodzenie danych translatora.
 3. Przygotuj `benchamarks/data/pilot_capsule_splits.csv` z nagłówkiem poniżej. Jeden wiersz odpowiada jednej oryginalnej klatce. Pole `mask` jest puste. W kapsułkowych `expert_train`, `expert_val` i `test` oraz klasycznym `expert_train` potrzebne są obie klasy. Obrazy przeznaczone dla translatorów zachowują osobne role. Jeśli używasz niewybranych klas do uczenia translatora, pozostaw im puste `anatomy`.
 
@@ -45,13 +50,20 @@ Na serwerze zinwentaryzuj nasze checkpointy i ich konfiguracje. Dla każdej dost
 | `raw_mix` | 4 oryginalne kapsułkowe + 4 oryginalne klasyczne |
 | `translated_mix` dla każdej metody | 4 oryginalne kapsułkowe + te same 4 klasyczne po translacji do kapsułki, z pierwotną etykietą |
 
-Uruchom polecenia z głównego katalogu repozytorium. W środowisku serwera zainstaluj brakujące zależności z `benchamarks/requirements.txt`. Adapter starszego CUT/FastCUT korzysta również z pakietu projektu (`python -m pip install -e .`). Zapisz osobny YAML dla każdej metody obok [konfiguracji benchmarku 2](experiment.yaml). W przykładzie `pilot_cut.yaml` zastąp ścieżki wag i deklaracji grup rzeczywistymi ścieżkami względem YAML. Jeśli pochodzenie wag jest nieznane, pomiń opcjonalne `fit_groups` i odnotuj ograniczenie w raporcie. Dla innego adaptera zmień sekcję `translator`.
+Uruchom polecenia z głównego katalogu repozytorium. W środowisku serwera zainstaluj brakujące zależności z `benchamarks/requirements.txt`. Adapter starszego CUT/FastCUT korzysta również z pakietu projektu (`python -m pip install -e .`). Zapisz osobny YAML dla każdej metody w `configs/capsule/resnet50/`. W [szablonie CUT](configs/capsule/resnet50/cut.example.yaml) zastąp ścieżki wag i deklaracji grup rzeczywistymi ścieżkami względem YAML, zapisując gotowy plik jako `cut.yaml`. Jeśli pochodzenie wag jest nieznane, pomiń opcjonalne `fit_groups` i odnotuj ograniczenie w raporcie. Dla innego adaptera zmień sekcję `translator`.
+
+Pierwszy etap może ruszyć bez translatora: [baselines.yaml](configs/capsule/resnet50/baselines.yaml) wybiera `variants: [native, raw_mix]`. Pełny eksperyment używa poniższej konfiguracji:
 
 ```yaml
-manifest: ../data/pilot_capsule_splits.csv
+manifest: ../../../../data/pilot_capsule_splits.csv
+output_root: ../../../outputs/capsule/resnet50/imagenet1k_v2/cut
 task: anatomy
 classes: [pyloric_region, ileocecal_region]
 targets: [capsule]
+variants: [native, raw_mix, translated_mix]
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
 seeds: [42, 43, 44]
 device: auto
 image_size: 224
@@ -59,9 +71,9 @@ bootstrap_repeats: 1000
 translator:
   kind: cut
   checkpoints:
-    classic_to_capsule: ../weights/cut_endo_ce.pt
+    classic_to_capsule: ../../../../weights/cut/REPLACE_CHECKPOINT_ID/classic_to_capsule.pt
   fit_groups:
-    classic_to_capsule: ../weights/cut_endo_ce.groups.json
+    classic_to_capsule: ../../../../weights/cut/REPLACE_CHECKPOINT_ID/classic_to_capsule.groups.json
 training:
   batch_size: 8
   epochs: 10
@@ -70,10 +82,12 @@ training:
 ```
 
 ```sh
-python -m benchamarks.training_transfer benchamarks/training_transfer/pilot_cut.yaml --output benchamarks/training_transfer/outputs/pilot_cut
+python -m benchamarks.training_transfer benchamarks/training_transfer/configs/capsule/resnet50/baselines.yaml
+# Po podłączeniu właściwego translatora:
+python -m benchamarks.training_transfer benchamarks/training_transfer/configs/capsule/resnet50/cut.yaml
 ```
 
-Użyj obecnego ResNet-50 z losową inicjalizacją, cross-entropy i AdamW. Każdy wariant startuje od tej samej inicjalizacji dla danego seeda i wykonuje 1 000 aktualizacji. W obu mieszankach zachowaj tę samą kolejność losowań klatek źródłowych i kapsułkowych. Przy translatorze stochastycznym użyj osobnego generatora losowości. Każdy wariant wybiera swój checkpoint według macro-F1 na tym samym oryginalnym `capsule/expert_val`. Polecenie wykonuje komplet trzech treningów dla każdego seeda. Przy wielu metodach kontroluj zgodność powtarzanych `native` i `raw_mix` i w zestawieniu traktuj je jako wspólne punkty odniesienia.
+Użyj ResNet-50 z wagami ImageNet `IMAGENET1K_V2`, cross-entropy i AdamW. Nowa warstwa dla dwóch klas ma tę samą inicjalizację dla danego seeda w każdym wariancie; cały model jest trenowany. Każdy wariant startuje od tych samych wag i wykonuje 1 000 aktualizacji. W obu mieszankach zachowaj tę samą kolejność losowań klatek źródłowych i kapsułkowych. Przy translatorze stochastycznym użyj osobnego generatora losowości. Każdy wariant wybiera swój checkpoint według macro-F1 na tym samym oryginalnym `capsule/expert_val`. Konfiguracja pełnego porównania wykonuje trzy treningi dla każdego seeda; `baselines.yaml` tylko dwa. Przy wielu metodach kontroluj zgodność powtarzanych `native` i `raw_mix` i w zestawieniu traktuj je jako wspólne punkty odniesienia. Opcjonalny eksperyment od zera (`model.weights: null`) ma osobne wyniki w katalogu `scratch`.
 
 ## 5. Przekaż wynik
 

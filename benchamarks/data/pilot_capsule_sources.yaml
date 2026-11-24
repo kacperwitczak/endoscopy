@@ -1,0 +1,27 @@
+# Inwentarz lokalizacji na des01; nie jest jeszcze manifestem ani configiem treningu.
+observed_on: '2026-11-15'
+capsule:
+  dataset: kvasir_capsule
+  images: /home/macierz/s193066/data/gastro/kvasir-capsule/labelled_images
+  labels:
+    Pylorus: pyloric_region
+    Ileocecal valve: ileocecal_region
+  image_counts_before_deduplication:
+    Pylorus: 1529
+    Ileocecal valve: 4189
+classic:
+  dataset: hyperkvasir
+  images: /home/macierz/s193066/data/gastro/hyperkvasir/labeled-images
+  metadata: /home/macierz/s193066/data/gastro/hyperkvasir/labeled-images/image-labels.csv
+  labels:
+    pylorus: pyloric_region
+    cecum: ileocecal_region
+  image_counts_before_deduplication:
+    pylorus: 999
+    cecum: 1009
+# Względem tego YAML-u. Najpierw sprawdź grupy i pochodzenie używanych checkpointów.
+# Splity GAN i rekonstrukcji różnią się przydziałem części nagrań train/validation.
+# Oba deklarują brak pełnej weryfikacji relacji pacjent/nagranie dla ENDO.
+existing_translator_splits:
+  gan: ../../SRC2/data/splits/splits.json
+  reconstruction: ../../SRC2/data/splits/reconstruction.json

@@ -86,3 +86,9 @@ datasets/**/*.tif
 datasets/**/*.tiff
 datasets/**/*.csv
 runs/**/*.png
+
+# Local translator weights; keep their documentation and provenance trackable.
+benchamarks/weights/**/*.pt
+benchamarks/weights/**/*.pth
+benchamarks/weights/**/*.ckpt
+benchamarks/weights/**/*.safetensors

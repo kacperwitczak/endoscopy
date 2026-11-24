@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import torch
-from kornia.color import lab_to_rgb, rgb_to_lab
 
 from .tasks import read_image, resize
 
@@ -32,11 +31,15 @@ def translator_provenance(spec, direction, rows, base):
 
 
 def _lab_statistics(image):
+    from kornia.color import rgb_to_lab
+
     lab = rgb_to_lab(image)
     return lab, lab.mean((-2, -1), keepdim=True), lab.std((-2, -1), correction=0, keepdim=True)
 
 
 def _color_transfer(reference, device):
+    from kornia.color import lab_to_rgb
+
     if not reference:
         raise ValueError("lab needs reference-domain images in translator_train")
     mean = torch.zeros(1, 3, 1, 1, device=device)

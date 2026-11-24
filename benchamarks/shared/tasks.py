@@ -3,11 +3,10 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from torchvision.models import resnet50
-from torchvision.models.segmentation import fcn_resnet50
 from torchvision.transforms import functional as TF
 
 from .manifest import decode_mask
+from .models import build_model, model_spec
 
 
 def read_image(row):
@@ -30,6 +29,7 @@ class Task:
         self.size = int(config["image_size"])
         if self.size < 32:
             raise ValueError("image_size must be at least 32")
+        self.model_spec = model_spec(config)
 
     def select(self, rows, domain, split):
         subset = [r for r in rows if r["domain"] == domain and r["split"] == split]
@@ -53,10 +53,8 @@ class Task:
             mask = decode_mask(im)
         return torch.from_numpy(mask).unsqueeze(0)
 
-    def model(self):
-        if self.name == "anatomy":
-            return resnet50(weights=None, num_classes=len(self.classes))
-        return fcn_resnet50(weights=None, weights_backbone=None, num_classes=1)
+    def model(self, *, initialize=True):
+        return build_model(self.model_spec, len(self.classes), initialize=initialize)
 
     def logits(self, model, batch):
         result = model(TF.normalize(batch, [.485, .456, .406], [.229, .224, .225]))

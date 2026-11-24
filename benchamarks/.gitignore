@@ -1,2 +1,4 @@
-data/
+data/*
+!data/README.md
+!data/pilot_capsule_sources.yaml
 outputs/

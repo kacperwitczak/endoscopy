@@ -1,0 +1,40 @@
+manifest: ../../../../data/pilot_capsule_splits.csv
+output_root: ../../../outputs/capsule/resnet50/imagenet1k_v2/cyclediff_D
+task: anatomy
+classes:
+- pyloric_region
+- ileocecal_region
+targets:
+- capsule
+variants:
+- native
+- raw_mix
+- translated_mix
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
+seeds:
+- 42
+- 43
+- 44
+device: cuda:0
+image_size: 224
+bootstrap_repeats: 1000
+training:
+  batch_size: 8
+  epochs: 10
+  steps_per_epoch: 100
+  lr: 0.0003
+limitations:
+- 'Exploratory run: overlap with translator training/selection is allowed by user;
+  not a leakage-controlled generalization estimate.'
+translator:
+  kind: plugin
+  factory: benchamarks.training_transfer.adapters.cached:build_translator
+  name: cyclediff_image_signal_D
+  options:
+    mapping: ../../../outputs/cache/cyclediff_D/mapping.json
+    checkpoint_sha256: 60393c0ecbef08c5513cb87ac4ea03cb22256a17cee840b0518287f40f1c016f
+    source_checkpoint: ../../../../../SRC2/outputs/cyclediff/cyclediff_image_signal_D_20261027T113458146818Z/checkpoints/best.pt
+    source_root: ../../../outputs/runtime/cyclediff_D/SRC2
+    source_revision: 572a0f2

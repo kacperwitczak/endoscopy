@@ -6,7 +6,7 @@ import sys
 import unittest
 from collections import Counter
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import numpy as np
@@ -16,6 +16,7 @@ from PIL import Image
 
 from ..frozen_expert import __main__ as frozen_cli
 from ..training_transfer import __main__ as training_cli
+from ..training_transfer.benchmark import evaluate_direction
 from ..shared.cli import parse_arguments
 from ..shared.manifest import FIELDS, assign_splits, audit_files, read_manifest, split_summary, validate, write_manifest
 from ..shared.metrics import paired_effect
@@ -81,6 +82,54 @@ def fixture(folder):
 
 
 class EndToEndTests(unittest.TestCase):
+    def test_baselines_without_translator_and_configured_output(self):
+        torch.set_num_threads(2)
+        root = SUITE / "outputs" / ("test_" + uuid4().hex)
+        root.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, root)
+        fixture(root)
+        config = dict(manifest="splits.csv", task="anatomy", classes=["colon", "stomach"],
+                      image_size=32, seeds=[8], device="cpu", targets=["capsule"],
+                      variants=["native", "raw_mix"], output_root="organized/resnet50/scratch/baselines",
+                      bootstrap_repeats=10,
+                      training=dict(batch_size=2, epochs=1, steps_per_epoch=1, lr=.0001))
+        path = root / "config.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        with patch("benchamarks.shared.experiment.build_translator", side_effect=AssertionError("translator")):
+            out = run(path, "training")
+        self.assertEqual(out.parent, root / config["output_root"])
+        report = json.loads((out / "results.json").read_text())
+        self.assertEqual(report["model"], dict(architecture="resnet50", weights=None))
+        result = report["results"][0]
+        self.assertEqual(set(result["scores"]), {"native", "raw_mix"})
+        self.assertEqual(set(result["effects"]), {"raw_mix_minus_native"})
+        self.assertIsNone(result["translator"])
+        self.assertEqual({p.stem for p in out.rglob("*.pt")}, {"capsule_native", "capsule_raw_mix"})
+        checkpoint = torch.load(out / "seed_8/capsule_native.pt", weights_only=True)
+        self.assertEqual(checkpoint["model_spec"], report["model"])
+        from ..training_transfer.benchmark import run as training_run
+        from ..shared.training import train
+        with patch('benchamarks.shared.experiment.train', side_effect=AssertionError('Completed variant retrained')):
+            self.assertEqual(training_run(path, resume=out), out)
+        (out/'seed_8/capsule_raw_mix.validation.json').unlink()
+        with patch('benchamarks.shared.experiment.train', wraps=train) as called:
+            training_run(path, resume=out)
+            self.assertEqual(called.call_count, 1)
+            self.assertEqual(called.call_args.args[-2], 'raw_mix')
+        config['training']['epochs'] = 2
+        path.write_text(yaml.safe_dump(config), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'configuration differs'):
+            training_run(path, resume=out)
+
+    def test_invalid_variants_fail_before_training(self):
+        for variants in ([], ["native", "native"], ["typo"], "native"):
+            with self.subTest(variants=variants):
+                experiment = Mock(config=dict(variants=variants))
+                with self.assertRaisesRegex(ValueError, "variants"):
+                    evaluate_direction(experiment, "classic", "capsule", [])
+                experiment.train_expert.assert_not_called()
+                experiment.translation.assert_not_called()
+
     def test_both_protocols(self):
         # Real trainable models with a one-update budget exercise checkpoint selection
         # and reuse, native-resolution evaluation and directional reference selection.

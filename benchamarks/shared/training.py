@@ -5,6 +5,7 @@ import numpy as np
 import torch
 
 from .metrics import evaluate, primary_metric, summarize
+from .models import model_spec
 
 
 def set_seed(seed):
@@ -68,10 +69,13 @@ def train(task, native, donor, validation, translator, cfg, seed, device, thresh
         if score is None:
             raise ValueError("Validation needs at least one positive group for the primary metric")
         history.append({"epoch": epoch + 1, "validation": metrics})
+        print(f"{domain}/{variant} seed={seed} epoch={epoch + 1}/{cfg['epochs']} "
+              f"validation_{primary_metric(task)}={score:.6f}", flush=True)
         if score > best:
             best = score
             tmp = checkpoint.with_suffix(".tmp")
             torch.save({"model": model.state_dict(), "task": task.name, "classes": task.classes,
+                        "model_spec": task.model_spec,
                         "image_size": task.size, "domain": domain, "variant": variant,
                         "seed": seed, "epoch": epoch + 1, "manifest_sha256": manifest_digest},
                        tmp)
@@ -87,8 +91,13 @@ def load_expert(spec, task, domain, device, base, manifest_digest, source_only):
                            image_size=task.size, manifest_sha256=manifest_digest).items():
         if state[key] != value:
             raise ValueError(f"Expert checkpoint mismatch: {key}")
+    # Checkpoints predating architecture selection always used the task's default model.
+    saved_spec = state.get("model_spec", model_spec({"task": state["task"],
+                                                   "image_size": state["image_size"]}))
+    if saved_spec != task.model_spec:
+        raise ValueError("Expert checkpoint mismatch: model_spec")
     if source_only and state["variant"] != "native":
         raise ValueError("The frozen expert must have trained only in its own domain")
-    model = task.model().to(device).eval()
+    model = task.model(initialize=False).to(device).eval()
     model.load_state_dict(state["model"])
     return lambda image: task.predict(model, image)
