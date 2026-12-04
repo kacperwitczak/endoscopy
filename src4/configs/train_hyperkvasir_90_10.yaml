@@ -1,0 +1,69 @@
+seed: 42
+device: auto
+output: ../outputs/training_hyperkvasir_90_10
+
+data:
+  manifest: ../data/splits_hyperkvasir_90_10.csv
+  telea_cache: ../data/telea
+  seed: 42
+  image_size: 128
+  resize_mode: square_bicubic
+  degradation_recipe: june_control
+  always_downsample: true
+  horizontal_flip: true
+  vertical_flip: true
+  exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+  validation_images: 0
+  degradation:
+    probability: 1.0
+    min_strength: 0.5
+    max_strength: 1.0
+    fisheye: true
+    capsule_fov: true
+    blur: true
+    noise: true
+    color_cast: true
+    downsample: true
+    probabilities:
+      fisheye: 0.9
+      capsule_fov: 0.9
+      blur: 0.9
+      noise: 0.9
+      color_cast: 0.9
+      downsample: 0.9
+
+training:
+  epochs: 20
+  batch_size: 8
+  drop_last: false
+  workers: 4
+  lr: 0.0002
+  grad_clip: 1.0
+  precision: bf16
+  sample_count: 4
+  capsule_sample_count: 12
+
+sampling:
+  steps: 40
+
+models:
+  gan:
+    options:
+      base_channels: 64
+      res_blocks: 4
+  fastcut:
+    options:
+      base_channels: 64
+      res_blocks: 4
+      num_patches: 256
+  unet:
+    options:
+      base_channels: 64
+      res_blocks: 2
+      timesteps: 1000
+      img2img_strength: 0.45
+    training:
+      precision: fp16
+      capsule_frames_per_class: 2
+    sampling:
+      capsule_preview_strengths: [0.45, 0.65]

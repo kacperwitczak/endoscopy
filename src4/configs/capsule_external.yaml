@@ -1,0 +1,16 @@
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
+image_size: 224
+device: auto
+split_seed: 42
+seeds: [42]
+translation_batch_size: 16
+training:
+  batch_size: 64
+  epochs: 100
+  patience: 10
+  lr: 0.0001
+  weight_decay: 0.0001
+  num_workers: 4
+  amp: true

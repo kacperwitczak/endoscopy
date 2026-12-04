@@ -1,0 +1,17 @@
+task: anatomy
+classes: [pyloric_region, ileocecal_region]
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
+image_size: 224
+device: auto
+seeds: [42, 43, 44]
+bootstrap_repeats: 1000
+panel_limit: 8
+training:
+  batch_size: 8
+  epochs: 10
+  steps_per_epoch: 100
+  lr: 0.0003
+restoration_seed: 42
+sampling_steps: null

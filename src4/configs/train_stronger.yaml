@@ -1,0 +1,72 @@
+seed: 42
+device: auto
+output: ../outputs/training_stronger
+
+data:
+  manifest: ../data/splits_exploratory.csv
+  telea_cache: ../data/telea
+  seed: 42
+  image_size: 256
+  horizontal_flip: true
+  vertical_flip: true
+  exclude_classes: [dyed-lifted-polyps, dyed-resection-margins]
+  validation_images: 128
+  degradation:
+    probability: 1.0
+    min_strength: 0.75
+    max_strength: 1.0
+    fisheye: true
+    capsule_fov: true
+    blur: true
+    noise: true
+    color_cast: true
+    downsample: true
+    probabilities:
+      fisheye: 0.55
+      capsule_fov: 0.45
+      blur: 0.80
+      noise: 0.70
+      color_cast: 0.60
+      downsample: 0.50
+
+training:
+  epochs: 20
+  batch_size: 4
+  workers: 4
+  lr: 0.0002
+  grad_clip: 1.0
+  precision: bf16
+  sample_count: 4
+  capsule_sample_count: 12
+
+sampling:
+  steps: 40
+
+models:
+  gan:
+    options:
+      base_channels: 64
+      res_blocks: 4
+  fastcut:
+    options:
+      base_channels: 64
+      res_blocks: 4
+      num_patches: 256
+    training:
+      epochs: 30
+  unet:
+    options:
+      base_channels: 64
+      res_blocks: 2
+      timesteps: 1000
+    training:
+      batch_size: 2
+  dit:
+    options:
+      hidden_size: 384
+      depth: 8
+      heads: 6
+      gradient_checkpointing: true
+    training:
+      batch_size: 2
+      lr: 0.0001
