@@ -128,6 +128,9 @@ def run(root, destination, seed, telea_map=None):
         if path.name.casefold() in known_overlays and cleaned is None:
             skipped["overlay_list"] += 1
             continue
+        if cleaned is not None and cleaned.get("redetected"):
+            skipped["overlay_after_telea"] += 1
+            continue
         values = measurements(Path(cleaned["image"]) if cleaned else path)
         if isinstance(values, str):
             skipped[values] += 1

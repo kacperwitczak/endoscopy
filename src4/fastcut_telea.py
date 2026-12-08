@@ -2,17 +2,76 @@
 
 import argparse
 import json
+from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageOps
+import torch
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+from endo_pipeline.src.endo_pipeline.config import ArtifactRemovalConfig
+from endo_pipeline.src.endo_pipeline.data import artifacts
+from endo_pipeline.src.endo_pipeline.data.transforms import image_to_tensor
 from src.endo_cut_translate.config import DataConfig
 from src.endo_translate.utils import list_images
 
-from .paths import SRC4, output_path, sha256
-from .telea import TeleaSettings, clean_rgb, overlay_mask
+from .paths import output_path, sha256
+from .telea import TeleaSettings
+
+
+DETECTOR = ArtifactRemovalConfig(enabled=True)
+DETECTOR_ID = "endo_pipeline_both_lower_corners"
+
+
+def corner_mask(image):
+    result = artifacts.remove_corner_artifacts(image_to_tensor(image), DETECTOR)
+    return (result.valid_mask[0].numpy() == 0).astype(np.uint8) * 255
+
+
+def repair(image, mask, radius):
+    rgb = np.asarray(image)
+    cleaned = cv2.inpaint(rgb, mask, radius, cv2.INPAINT_TELEA)
+    cleaned[mask == 0] = rgb[mask == 0]
+    return Image.fromarray(cleaned)
+
+
+def corner_name(mask):
+    width = mask.shape[1]
+    return "+".join(side for side, part in (
+        ("left", mask[:, :width // 2]), ("right", mask[:, width // 2:]),
+    ) if part.any())
+
+
+def save_examples(examples, output):
+    samples = [(side, before, after) for side in ("left", "right", "left+right")
+               for before, after in examples[side]]
+    if not samples:
+        return
+    labels = {"left": "Lewy róg", "right": "Prawy róg", "left+right": "Oba rogi"}
+    for name in ("DejaVuSans.ttf", "arial.ttf"):
+        try:
+            font = ImageFont.truetype(name, 17)
+            break
+        except OSError:
+            continue
+    else:
+        font = ImageFont.load_default(size=17)
+        labels = {"left": "Lewy dolny", "right": "Prawy dolny", "left+right": "Oba rogi"}
+    columns = 3
+    width, height = 354, 188
+    sheet = Image.new("RGB", (columns * width, ((len(samples) + columns - 1) // columns) * height), "#1b2028")
+    draw = ImageDraw.Draw(sheet)
+    for index, (side, before, after) in enumerate(samples):
+        x, y = width * (index % columns), height * (index // columns)
+        draw.text((x + 8, y + 7), labels[side], font=font, fill="white")
+        for column, (caption, image) in enumerate((("Przed", before), ("Po Telei", after))):
+            left = x + 8 + 171 * column
+            draw.text((left, y + 31), caption, font=font, fill="#cfdce8")
+            thumb = ImageOps.contain(image, (164, 128))
+            sheet.paste(thumb, (left + (164 - thumb.width) // 2, y + 53))
+    sheet.save(output / "original_then_telea.png")
 
 
 def prepare(hyperkvasir, output):
@@ -22,37 +81,37 @@ def prepare(hyperkvasir, output):
         raise ValueError(f"No training images in {hyperkvasir}")
     output.mkdir(parents=True, exist_ok=False)
     cv2.setNumThreads(1)
+    torch.set_num_threads(2)
     settings = TeleaSettings()
-    repaired, examples = {}, []
+    repaired, examples = {}, defaultdict(list)
     for index, path in enumerate(paths, 1):
-        with Image.open(path) as image:
-            rgb = np.asarray(image.convert("RGB"))
-        cleaned, mask = clean_rgb(rgb, "ENDO", settings)
+        with Image.open(path) as source:
+            image = source.convert("RGB")
+        mask = corner_mask(image)
         if mask.any():
+            side = corner_name(mask)
+            cleaned = repair(image, mask, settings.radius)
             relative = path.relative_to(hyperkvasir)
             target = output / "images" / relative.with_name(relative.name + ".png")
             target.parent.mkdir(parents=True, exist_ok=True)
-            Image.fromarray(cleaned).save(target)
+            cleaned.save(target)
             repaired[str(path)] = {
-                "image": str(target), "mask_pixels": int(np.count_nonzero(mask)),
-                "redetected": bool(overlay_mask(cleaned, "ENDO", settings).any()),
+                "image": str(target), "mask_pixels": int(np.count_nonzero(mask)), "corners": side,
+                "redetected": bool(corner_mask(cleaned).any()),
             }
-            if len(examples) < 8:
-                examples.append((Image.fromarray(rgb), Image.fromarray(cleaned)))
+            if len(examples[side]) < 3:
+                examples[side].append((image, cleaned))
         if index % 1000 == 0:
             print(f"Telea {index}/{len(paths)}. Repaired {len(repaired)}.", flush=True)
-    if examples:
-        sheet = Image.new("RGB", (880, 440), "#191d24")
-        for index, pair in enumerate(examples):
-            x, y = 220 * (index % 4), 220 * (index // 4)
-            for column, image in enumerate(pair):
-                thumb = ImageOps.contain(image, (106, 216))
-                sheet.paste(thumb, (x + 110 * column + 2, y + (220 - thumb.height) // 2))
-        sheet.save(output / "original_then_telea.png")
+    save_examples(examples, output)
     report = {
         "root": str(hyperkvasir), "frames": len(paths), "repaired": len(repaired),
         "redetected": sum(row["redetected"] for row in repaired.values()),
-        "recipe_sha256": sha256(SRC4 / "telea.py"), "opencv": cv2.__version__, "entries": repaired,
+        "corners": dict(Counter(row["corners"] for row in repaired.values())),
+        "detector": DETECTOR_ID, "detector_sha256": sha256(Path(artifacts.__file__)),
+        "detector_settings": {key: value for key, value in asdict(DETECTOR).items() if key != "cache_dir"},
+        "inpaint": "opencv_telea", "radius": settings.radius,
+        "recipe_sha256": sha256(Path(__file__)), "opencv": cv2.__version__, "entries": repaired,
     }
     (output / "mapping.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print({key: value for key, value in report.items() if key != "entries"}, flush=True)

@@ -58,7 +58,7 @@ python -B -m src4.fastcut_clean_queue "${data_args[@]}" --dry-run
 
 # Użyj tmux, sesji interaktywnej lub skryptu batch w systemie kolejkowym serwera.
 CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}" \
-  --output src4/outputs/fastcut_clean_v3 --epochs 3 --batch 16 \
+  --output src4/outputs/fastcut_clean_v4 --epochs 3 --batch 16 \
   --classifier-batch 16 --seeds 42 43 44 --run
 ```
 
@@ -67,7 +67,7 @@ CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}
 ## 4. Protokół i wyniki
 
 1. Kolejka od zera trenuje sześć FastCUT-ów przy 256 px, bez sztucznych degradacji. Pięć wariantów bazowych korzysta z Kvasir-Capsule, SEE-AI, KID i **AIIMS z folderów `training` i `validation` Capsule Vision 2024**. Oficjalny test AIIMS pochodzi z osobnego archiwum. Identyczne pliki wykrywamy po SHA-256 i wykluczamy z puli bazowej. Zgodność pacjentów i nagrań między paczkami AIIMS pozostaje niezweryfikowana.
-2. Cele FastCUT to pełny etykietowany HyperKvasir po wyłączeniu sztucznie barwionych klas, wyselekcjonowany HyperKvasir i nagrania treningowe Kvasir-Capsule jako referencja kapsułkowa. Powstają dwie wersje każdego celu HyperKvasir, **bez Telei i z Teleą**. Obie wersje używają tych samych identyfikatorów klatek w tej samej kolejności. Selekcja według ostrości, oświetlenia i palety wykorzystuje bezpiecznie oczyszczone podglądy, dzięki czemu klatka może wejść do obu wariantów. Telea tworzy kopie tylko dla wykrytej nakładki w lewym dolnym rogu. Benchmark bierze checkpoint z ostatniej zaplanowanej epoki.
+2. Cele FastCUT to pełny etykietowany HyperKvasir po wyłączeniu sztucznie barwionych klas, wyselekcjonowany HyperKvasir i nagrania treningowe Kvasir-Capsule jako referencja kapsułkowa. Powstają dwie wersje każdego celu HyperKvasir, **bez Telei i z Teleą**. Obie używają tych samych identyfikatorów klatek w tej samej kolejności. Selekcja łączy ostrość, oświetlenie i paletę, a dla naprawionych zdjęć analizuje oczyszczony podgląd. Telea wypełnia maski historycznego detektora `endo_pipeline`, który wykrywa turkusowe i jednolicie czarne prostokąty w obu dolnych rogach. Może objąć też podobnie zabarwione narzędzie przy krawędzi. Benchmark bierze checkpoint z ostatniej zaplanowanej epoki.
 3. Wariant **`fastcut_full_hyperkvasir_aiims_test_exposed`** dodaje cały oficjalny AIIMS do źródła FastCUT-a. Celem jest pełny HyperKvasir bez Telei, tak jak w bazowym `fastcut_full_hyperkvasir`. Klasyfikator zachowuje ten sam split. Translator widział obrazy testowe bez użycia etykiet, więc wynik jest pomiarem adaptacji na dostępnej domenie testowej. Przy tej samej liczbie epok większa pula oznacza też więcej kroków treningowych.
 4. Ten sam kod CIELAB co w poprzednim benchmarku wyznacza profil z oryginalnego etykietowanego HyperKvasir. `native` trenuje po jednym razie dla każdego seedu i zadania. Testy to klasyfikacja binarna i wieloklasowa. Podział klasyfikatora rozdziela nagrania Kvasir na train i val, używa SEE-AI w treningu, a KID w walidacji. AIIMS trafia tylko do treningu translatora. Translator korzysta bez etykiet z pełnej puli rozwojowej, która może obejmować klatki walidacyjne klasyfikatora.
 5. W mieszance 25% walidacja jest oryginalna. W wariancie 100% jest przetłumaczona tą samą metodą co trening. Każdy klasyfikator jest testowany na oryginalnym i odpowiednio przetłumaczonym AIIMS z zachowaniem tych samych identyfikatorów klatek i bez limitu klasy zdrowej.
@@ -79,5 +79,5 @@ W katalogu `--output`:
 - `inputs.json`, `environment.json` i `benchmark.yaml` zapisują dane oraz ustawienia uruchomienia.
 - `binary_mix25/results.json`, `binary_translated100/results.json`, `multiclass_mix25/results.json` i `multiclass_translated100/results.json` zawierają szczegóły per seed, per klasa i macierze pomyłek.
 - `comparison.csv` podsumowuje średnie i odchylenia standardowe dla obu widoków testowych. Kolumna `translator_fit_included_aiims_test` oznacza wyniki wykorzystujące translator z dostępem do oficjalnych obrazów AIIMS.
-- `telea/mapping.json` podaje, ile klatek poprawiono i w ilu detektor ponownie znalazł nakładkę po naprawie. `telea/original_then_telea.png` pokazuje pary przed i po, a `curation/selection.json` podaje liczbę wybranych klatek objętych korektą.
+- `telea/mapping.json` podaje liczby skorygowanych klatek według narożnika i wynik ponownej detekcji po naprawie. `telea/original_then_telea.png` pokazuje pary przed i po, a `curation/selection.json` podaje liczbę wybranych klatek objętych korektą.
 - `telea_comparison.csv` podaje zmianę metryk po Telei dla tej samej puli i seedu klasyfikatora. Dodatnia różnica oznacza wyższą wartość po Telei.
