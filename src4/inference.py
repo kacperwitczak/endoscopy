@@ -1,5 +1,6 @@
 """Load SRC4 checkpoints and restore RGB images with the original geometry."""
 
+from contextlib import nullcontext
 from pathlib import Path
 
 import torch
@@ -11,6 +12,12 @@ from .paths import output_path, sha256
 
 CHECKPOINT_FORMAT = "src4_paired_restoration_v1"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp"}
+
+
+def sampling_context(sampling, device):
+    if torch.device(device).type == "cuda" and sampling.get("precision") == "fp16":
+        return torch.autocast("cuda", dtype=torch.float16)
+    return nullcontext()
 
 
 def read_checkpoint(path):
@@ -42,8 +49,9 @@ class Restorer:
         self.image_size = config["data"]["image_size"]
         self.resize_mode = config["data"].get("resize_mode", "letterbox")
         self.sampling_steps = config["sampling"]["steps"]
-        self.manifest_sha256 = state["manifest_sha256"]
-        self.fit_groups = state["fit_groups"]
+        self.sampling = config["sampling"]
+        self.manifest_sha256 = state.get("manifest_sha256")
+        self.fit_groups = state.get("fit_groups")
         self.foundation_provenance = state.get("foundation_provenance")
 
     def prepare_image(self, image):
@@ -65,7 +73,8 @@ class Restorer:
         if type(steps) is not int or steps < 1:
             raise ValueError("Sampling steps must be a positive integer")
         source, field = self.prepare_image(image)
-        result = checked_restore(self.model, source, steps, self.seed if seed is None else seed)
+        with sampling_context(self.sampling, self.device):
+            result = checked_restore(self.model, source, steps, self.seed if seed is None else seed)
         return decode_image(result, field, image.shape[-2:]).to(image.device)
 
 
@@ -76,6 +85,64 @@ def load_restorer(checkpoint, device):
         raise ValueError("Frozen foundation differs from the checkpoint")
     model.load_state_dict(state["model"])
     return Restorer(model, state, device)
+
+
+def read_legacy_control(path):
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    if not isinstance(state, dict) or not {"denoiser", "config", "epoch", "step"} <= state.keys():
+        raise ValueError(f"Invalid legacy ControlNet checkpoint: {path}")
+    config = state["config"]
+    data = config["data"]
+    degradation = config["synthetic_degradation"]
+    if not (data["use_edge_condition"] and data["use_mask_condition"] and not data["use_depth_condition"]
+            and degradation["enabled"] and degradation["use_rgb_condition"]):
+        raise ValueError("The legacy checkpoint must use RGB, edge and mask conditioning")
+    return state
+
+
+def load_legacy_control_restorer(checkpoint, device):
+    from .models.pixel import PairedUNet
+
+    state = read_legacy_control(checkpoint)
+    diffusion = dict(state["config"]["diffusion"])
+    steps = diffusion.pop("sample_steps")
+    model = PairedUNet(**diffusion).to(device)
+    model.denoiser.load_state_dict(state["denoiser"], strict=True)
+    config = {"method": "unet", "seed": state["config"]["train"]["seed"],
+              "data": {"image_size": state["config"]["data"]["image_size"], "resize_mode": "square_bicubic"},
+              "sampling": {"steps": steps}}
+    return Restorer(model, {"config": config}, device)
+
+
+def read_legacy_cut(path):
+    state = torch.load(Path(path), map_location="cpu", weights_only=True)
+    if not isinstance(state, dict) or not {"generator", "config", "epoch"} <= state.keys():
+        raise ValueError(f"Invalid legacy CUT checkpoint: {path}")
+    return state
+
+
+def load_legacy_cut_restorer(checkpoint, device):
+    from dataclasses import fields
+
+    from src.endo_cut_translate.config import DataConfig, ModelConfig, condition_channels
+    from src.endo_cut_translate.models import CUTGenerator
+    from src.endo_translate.data import build_condition
+
+    state = read_legacy_cut(checkpoint)
+    saved = state["config"]
+    data = DataConfig(**{f.name: saved["data"][f.name] for f in fields(DataConfig) if f.name in saved["data"]})
+    options = ModelConfig(**{f.name: saved["model"][f.name] for f in fields(ModelConfig) if f.name in saved["model"]})
+
+    class LegacyCUT(CUTGenerator):
+        def restore(self, source, *, steps, generator):
+            return self(torch.stack([build_condition(frame, data) for frame in source]))
+
+    model = LegacyCUT(in_channels=condition_channels(data), out_channels=options.generator_out_channels,
+                      base_channels=options.generator_base_channels, res_blocks=options.generator_res_blocks)
+    model.load_state_dict(state["generator"], strict=True)
+    config = {"method": "fastcut", "seed": saved["train"]["seed"], "sampling": {"steps": 1},
+              "data": {"image_size": data.image_size, "resize_mode": "square_bicubic"}}
+    return Restorer(model.to(device), {"config": config}, device)
 
 
 def restore_files(checkpoint, source, destination, *, device, steps=None, seed=None):

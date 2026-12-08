@@ -20,7 +20,7 @@ from .benchmark import DEFAULT_CONFIG, _fit_groups, _rgb
 from .capsule_folds import recording_folds, summarize_split
 from .capsule_pathology import CLASSES as PATHOLOGY_CLASSES, pathology_metrics, pathology_splits, split_details
 from .data import decode_image, seed_for
-from .inference import checked_restore, load_restorer, read_checkpoint
+from .inference import checked_restore, load_legacy_control_restorer, load_legacy_cut_restorer, load_restorer, read_checkpoint
 from .paths import SRC4, output_path, sha256
 
 
@@ -60,9 +60,10 @@ def cached_gan_rows(rows, mapping_path, *, manifest_hash, checkpoint_hash, steps
 
 @torch.inference_mode()
 def translate_rows(rows, checkpoint, device, destination, batch_size, *, bf16=False,
-                   steps=None, img2img_strength=None):
+                   steps=None, img2img_strength=None, legacy_control=False, legacy_cut=False):
     destination.mkdir()
-    restorer = load_restorer(checkpoint, device)
+    load = load_legacy_cut_restorer if legacy_cut else load_legacy_control_restorer if legacy_control else load_restorer
+    restorer = load(checkpoint, device)
     steps = restorer.sampling_steps if steps is None else steps
     restore_options = {} if img2img_strength is None else {"img2img_strength": img2img_strength}
     if bf16:
