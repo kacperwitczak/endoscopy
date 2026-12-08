@@ -1,4 +1,4 @@
-"""Run three fresh unpaired FastCUT trainings and the AIIMS comparison."""
+"""Run unpaired FastCUT, matched HyperKvasir Telea runs, and the AIIMS benchmark."""
 
 import argparse
 import csv
@@ -13,8 +13,12 @@ from statistics import mean, stdev
 from .paths import REPO, SRC4, output_path, sha256
 
 
-VARIANTS = ("fastcut_full_hyperkvasir", "fastcut_curated_hyperkvasir", "fastcut_capsule")
-CAPSULE_SOURCES = {"KVASIR", "SEE-AI", "KID"}
+TELEA_PAIRS = (
+    ("fastcut_full_hyperkvasir", "fastcut_full_hyperkvasir_telea"),
+    ("fastcut_curated_hyperkvasir", "fastcut_curated_hyperkvasir_telea"),
+)
+VARIANTS = (*TELEA_PAIRS[0], *TELEA_PAIRS[1], "fastcut_capsule")
+CAPSULE_SOURCES = {"KVASIR", "SEE-AI", "KID", "AIIMS"}
 SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 RECORDING = re.compile(r"([0-9a-f]{16})_\d+", re.I)
 
@@ -52,7 +56,7 @@ def prepare_inputs(args, output):
             source.append(dict(path=str(path), partition=partition, source=dataset, sha256=digest))
     sources = Counter(row["source"] for row in source)
     if set(sources) != CAPSULE_SOURCES:
-        raise ValueError(f"Expected all three non-AIIMS Capsule Vision sources, found {dict(sources)}")
+        raise ValueError(f"Expected all four Capsule Vision development sources, found {dict(sources)}")
 
     kvasir = []
     for path in image_files(args.kvasir):
@@ -92,9 +96,14 @@ def commands(args, checkpoints):
     output = args.output
     profile = output / "hyperkvasir_lab_profile.json"
     curated = output / "curation" / "curated.csv"
+    telea_map = output / "telea" / "mapping.json"
+    telea = ["--target-telea-map", telea_map]
+    yield "telea", python + ["src4.fastcut_telea", "--hyperkvasir", args.hyperkvasir,
+                             "--output", telea_map.parent]
     yield "curation", python + ["src4.select_fastcut_style", "--root", args.hyperkvasir,
-                                "--output", curated.parent]
-    for variant, target in zip(VARIANTS, ([], ["--target-manifest", curated],
+                                "--output", curated.parent, "--telea-map", telea_map]
+    for variant, target in zip(VARIANTS, ([], telea, ["--target-manifest", curated],
+                                          ["--target-manifest", curated, *telea],
                                           ["--target-manifest", output / "capsule_target.csv", "--capsule-target"]),
                                strict=True):
         yield variant, python + [
@@ -129,11 +138,21 @@ def last_checkpoint(output, variant, epochs):
 
 
 def summarize(output):
-    rows = []
+    rows, telea_rows = [], []
     for task in ("binary", "multiclass"):
         for protocol in ("mix25", "translated100"):
             result = json.loads((output / f"{task}_{protocol}" / "results.json").read_text(encoding="utf-8"))
             seeds = list(result["by_seed"].values())
+            for raw, cleaned in TELEA_PAIRS:
+                for test_view in ("original", "translated"):
+                    field = f"test_{test_view}"
+                    metrics = ("macro_f1", "mcc", "average_precision" if task == "binary" else "macro_average_precision")
+                    for metric in metrics:
+                        changes = [seed[cleaned][field][metric] - seed[raw][field][metric] for seed in seeds]
+                        telea_rows.append(dict(task=task, training_protocol=protocol, target_pool=raw,
+                                               test_view=test_view, metric=metric, seeds=len(changes),
+                                               mean_delta=mean(changes),
+                                               sd_delta=stdev(changes) if len(changes) > 1 else ""))
             checks = [("native", "native", "test_original", "original")] if protocol == "mix25" else []
             for name in (*VARIANTS, "lab_color"):
                 checks.extend(((name, name, "test_original", "original"),
@@ -154,6 +173,7 @@ def summarize(output):
                                      metric=metric, seeds=len(values), mean=mean(values),
                                      sd=stdev(values) if len(values) > 1 else ""))
     write_csv(output / "comparison.csv", rows)
+    write_csv(output / "telea_comparison.csv", telea_rows)
 
 
 def run(args):
@@ -201,7 +221,8 @@ def run(args):
         if result.returncode:
             raise SystemExit(f"{name} failed with code {result.returncode}. See {log_path}")
     summarize(args.output)
-    status["comparison"].update(state="complete", path=str(args.output / "comparison.csv"))
+    status["comparison"].update(state="complete", path=str(args.output / "comparison.csv"),
+                                telea_path=str(args.output / "telea_comparison.csv"))
     write_json(status_path, status)
 
 
@@ -233,7 +254,8 @@ def main():
         plan = dict((name, list(map(str, command))) for name, command in commands(
             args, lambda name: f"<{name}:epoch_{args.epochs:04d}.pt>"))
         print(json.dumps({"prepare": "Dataset validation and manifests", **plan,
-                          "comparison": str(args.output / "comparison.csv")}, indent=2))
+                          "comparison": [str(args.output / file) for file in ("comparison.csv", "telea_comparison.csv")]},
+                         indent=2))
     elif args.check_data:
         print(json.dumps(prepare_inputs(args, None), indent=2))
     else:

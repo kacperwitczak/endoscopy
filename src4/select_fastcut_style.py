@@ -101,12 +101,18 @@ def gallery(destination, curated, control, seed):
     canvas.save(destination)
 
 
-def run(root, destination, seed):
+def run(root, destination, seed, telea_map=None):
     root = root.resolve()
     destination = output_path(destination)
     destination.mkdir(parents=True, exist_ok=False)
     groups = {"reference": defaultdict(list), "pathology": defaultdict(list)}
     skipped = Counter()
+    repaired = {}
+    if telea_map is not None:
+        mapping = json.loads(telea_map.read_text(encoding="utf-8"))
+        if Path(mapping["root"]) != root:
+            raise ValueError("Telea mapping was prepared for another HyperKvasir root")
+        repaired = mapping["entries"]
     overlay_list = REPO / "datasets/hyper_kvasir_turquoise_artifacts.txt"
     known_overlays = ({Path(line.strip()).name.casefold() for line in overlay_list.read_text(
         encoding="utf-8-sig").splitlines() if line.strip()} if overlay_list.is_file() else set())
@@ -118,15 +124,17 @@ def run(root, destination, seed):
             bucket = "pathology"
         else:
             continue
-        if path.name.casefold() in known_overlays:
+        cleaned = repaired.get(str(path))
+        if path.name.casefold() in known_overlays and cleaned is None:
             skipped["overlay_list"] += 1
             continue
-        values = measurements(path)
+        values = measurements(Path(cleaned["image"]) if cleaned else path)
         if isinstance(values, str):
             skipped[values] += 1
             continue
         groups[bucket][label].append(dict(image=str(path), id=path.relative_to(root).as_posix(), label=label,
-                                          bucket=bucket, **dict(zip(ATTRIBUTE_FIELDS, values, strict=True))))
+                                          bucket=bucket, telea_repair=bool(cleaned),
+                                          **dict(zip(ATTRIBUTE_FIELDS, values, strict=True))))
 
     reference = [row for group in groups["reference"].values() for row in group
                  if row["shadow_fraction"] <= 0.10 and row["glare_fraction"] <= 0.08]
@@ -148,6 +156,7 @@ def run(root, destination, seed):
     gallery(destination / "comparison.png", curated, control, seed)
     report = {"seed": seed, "scanned_candidates": sum(len(rows) for group in groups.values() for rows in group.values()),
               "excluded": dict(skipped), "target_lab": palette.tolist(),
+              "curated_telea_frames": sum(row["telea_repair"] for row in curated),
               "counts_by_class": dict(Counter(row["label"] for row in curated))}
     for name, rows in (("curated", curated), ("random_matched", control)):
         report[name] = {bucket: {
@@ -164,9 +173,10 @@ def main():
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--telea-map", type=Path, help="Rank repaired views while keeping original IDs and paths")
     args = parser.parse_args()
     cv2.setNumThreads(1)
-    run(args.root, args.output, args.seed)
+    run(args.root, args.output, args.seed, args.telea_map)
 
 
 if __name__ == "__main__":

@@ -93,7 +93,8 @@ class TimedBatches:
 
 
 def train(directory, batch, *, profile=False, source_manifest=None, target_manifest=None,
-          epochs=1, resume=None, capsule_target=False, hyperkvasir=None, cv2024=CV2024):
+          epochs=1, resume=None, capsule_target=False, hyperkvasir=None, cv2024=CV2024,
+          target_telea_map=None):
     source_manifest = (source_manifest or directory / "source_frames.csv").resolve()
     with source_manifest.open(encoding="utf-8", newline="") as stream:
         records = list(csv.DictReader(stream))
@@ -125,6 +126,22 @@ def train(directory, batch, *, profile=False, source_manifest=None, target_manif
     elif capsule_target:
         raise ValueError("A capsule target needs an explicit target manifest")
     pairs = MultiSourcePairs(cfg.data, paths, target_paths)
+    telea_count = 0
+    if target_telea_map is not None:
+        if capsule_target:
+            raise ValueError("Telea target copies apply only to HyperKvasir")
+        mapping = json.loads(target_telea_map.read_text(encoding="utf-8"))
+        if Path(mapping["root"]) != cfg.data.classical_root:
+            raise ValueError("Telea mapping was prepared for another HyperKvasir root")
+        for index, path in enumerate(pairs.target.paths):
+            replacement = mapping["entries"].get(str(path))
+            if replacement is not None:
+                cleaned = Path(replacement["image"])
+                if not cleaned.is_relative_to(target_telea_map.resolve().parent / "images") or not cleaned.is_file():
+                    raise ValueError(f"Missing Telea copy: {cleaned}")
+                pairs.target.paths[index] = cleaned
+                telea_count += 1
+        print(f"Telea applied to {telea_count}/{len(pairs.target)} target frames", flush=True)
     start_epoch = 0
     loader_generator = None
     if resume is not None:
@@ -139,12 +156,16 @@ def train(directory, batch, *, profile=False, source_manifest=None, target_manif
         metadata = {"source_manifest": str(source_manifest), "source_manifest_sha256": sha256(source_manifest),
                     "source_frames": len(paths), "target_frames": len(pairs.target), "batch_size": batch,
                     "target_domain": "capsule" if capsule_target else "hyperkvasir",
+                    "target_telea_frames": telea_count,
+                    "source_counts": dict(Counter(row.get("source") or "unknown" for row in records)),
                     "start_epoch": start_epoch, "total_epochs": epochs,
                     "includes_official_aiims_test": any(
                         row.get("partition") == "aiims_official_test" for row in records
                     ), "synthetic_degradation": False}
         if target_manifest is not None:
             metadata.update(target_manifest=str(target_manifest), target_manifest_sha256=sha256(target_manifest))
+        if target_telea_map is not None:
+            metadata.update(target_telea_map=str(target_telea_map), target_telea_sha256=sha256(target_telea_map))
         if resume is not None:
             metadata.update(resume=str(resume), resume_sha256=sha256(resume))
         (directory / "training_inputs.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -174,6 +195,7 @@ def main():
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--source-manifest", type=Path)
     parser.add_argument("--target-manifest", type=Path)
+    parser.add_argument("--target-telea-map", type=Path)
     parser.add_argument("--capsule-target", action="store_true")
     parser.add_argument("--hyperkvasir", type=Path)
     parser.add_argument("--cv2024", type=Path, default=CV2024)
@@ -193,7 +215,8 @@ def main():
         train(directory, args.batch, profile=args.action == "profile",
               source_manifest=args.source_manifest, target_manifest=args.target_manifest,
               epochs=args.epochs, resume=args.resume.resolve() if args.resume is not None else None,
-              capsule_target=args.capsule_target, hyperkvasir=args.hyperkvasir, cv2024=args.cv2024)
+              capsule_target=args.capsule_target, hyperkvasir=args.hyperkvasir, cv2024=args.cv2024,
+              target_telea_map=args.target_telea_map)
 
 
 if __name__ == "__main__":
