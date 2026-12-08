@@ -17,7 +17,8 @@ TELEA_PAIRS = (
     ("fastcut_full_hyperkvasir", "fastcut_full_hyperkvasir_telea"),
     ("fastcut_curated_hyperkvasir", "fastcut_curated_hyperkvasir_telea"),
 )
-VARIANTS = (*TELEA_PAIRS[0], *TELEA_PAIRS[1], "fastcut_capsule")
+FULL_AIIMS_VARIANT = "fastcut_full_hyperkvasir_aiims_test_exposed"
+VARIANTS = (*TELEA_PAIRS[0], *TELEA_PAIRS[1], "fastcut_capsule", FULL_AIIMS_VARIANT)
 CAPSULE_SOURCES = {"KVASIR", "SEE-AI", "KID", "AIIMS"}
 SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 RECORDING = re.compile(r"([0-9a-f]{16})_\d+", re.I)
@@ -38,8 +39,11 @@ def write_csv(path, rows):
 def prepare_inputs(args, output):
     from .capsule_external_data import aiims_test, grouped_train_validation, kvasir_pool
 
-    aiims = aiims_test(args.aiims)
-    held_out = {sha256(row["image"]) for row in aiims}
+    official_aiims = [
+        dict(path=row["image"], partition="aiims_official_test", source="AIIMS", sha256=sha256(row["image"]))
+        for row in aiims_test(args.aiims)
+    ]
+    held_out = {row["sha256"] for row in official_aiims}
     seen = set(held_out)
     source, excluded = [], Counter()
     for partition in ("training", "validation"):
@@ -81,13 +85,19 @@ def prepare_inputs(args, output):
         raise ValueError(f"Expected the HyperKvasir labeled-images root: {args.hyperkvasir}")
     summary = {"capsule_source_counts": dict(sources), "excluded_capsule_frames": dict(excluded),
                "capsule_target_frames": len(target), "kvasir_inventory_frames": len(kvasir),
-               "hyperkvasir_inventory_frames": len(hyperkvasir), "aiims_test_frames": len(aiims)}
+               "hyperkvasir_inventory_frames": len(hyperkvasir), "aiims_test_frames": len(official_aiims),
+               "aiims_test_exposed_variant": {
+                   "name": FULL_AIIMS_VARIANT, "development_aiims_frames": sources["AIIMS"],
+                   "official_aiims_frames": len(official_aiims), "source_frames": len(source) + len(official_aiims),
+               }}
     if output is not None:
         write_csv(output / "source_frames.csv", source)
+        write_csv(output / "source_frames_aiims_test_exposed.csv", source + official_aiims)
         write_csv(output / "capsule_target.csv", target)
         write_csv(output / "kvasir_inventory.csv", kvasir)
         summary["sha256"] = {name: sha256(output / name) for name in
-                             ("source_frames.csv", "capsule_target.csv", "kvasir_inventory.csv")}
+                             ("source_frames.csv", "source_frames_aiims_test_exposed.csv",
+                              "capsule_target.csv", "kvasir_inventory.csv")}
     return summary
 
 
@@ -102,13 +112,14 @@ def commands(args, checkpoints):
                              "--output", telea_map.parent]
     yield "curation", python + ["src4.select_fastcut_style", "--root", args.hyperkvasir,
                                 "--output", curated.parent, "--telea-map", telea_map]
-    for variant, target in zip(VARIANTS, ([], telea, ["--target-manifest", curated],
-                                          ["--target-manifest", curated, *telea],
-                                          ["--target-manifest", output / "capsule_target.csv", "--capsule-target"]),
-                               strict=True):
+    targets = ([], telea, ["--target-manifest", curated], ["--target-manifest", curated, *telea],
+               ["--target-manifest", output / "capsule_target.csv", "--capsule-target"], [])
+    for variant, target in zip(VARIANTS, targets, strict=True):
+        manifest_name = ("source_frames_aiims_test_exposed.csv" if variant == FULL_AIIMS_VARIANT
+                         else "source_frames.csv")
         yield variant, python + [
             "src4.fastcut_multisource", "train", "--output", output / variant,
-            "--source-manifest", output / "source_frames.csv", "--cv2024", args.cv2024,
+            "--source-manifest", output / manifest_name, "--cv2024", args.cv2024,
             "--hyperkvasir", args.hyperkvasir, "--epochs", args.epochs, "--batch", args.batch, *target,
         ]
     yield "lab_profile", [sys.executable, "-B", "-u", "-c",
@@ -170,6 +181,7 @@ def summarize(output):
                     rows.append(dict(task=task, training_protocol="native" if trained == "native" else protocol,
                                      classifier_training=trained, test_view=test_view,
                                      test_translator=name if test_view == "translated" else "",
+                                     translator_fit_included_aiims_test=name == FULL_AIIMS_VARIANT,
                                      metric=metric, seeds=len(values), mean=mean(values),
                                      sd=stdev(values) if len(values) > 1 else ""))
     write_csv(output / "comparison.csv", rows)
