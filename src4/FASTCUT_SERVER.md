@@ -58,7 +58,7 @@ python -B -m src4.fastcut_clean_queue "${data_args[@]}" --dry-run
 
 # Użyj tmux, sesji interaktywnej lub skryptu batch w systemie kolejkowym serwera.
 CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}" \
-  --output src4/outputs/fastcut_clean_v4 --epochs 3 --batch 16 \
+  --output src4/outputs/fastcut_clean_v5 --epochs 3 --batch 16 \
   --classifier-batch 16 --seeds 42 43 44 --run
 ```
 
@@ -66,10 +66,10 @@ CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}
 
 ## 4. Protokół i wyniki
 
-1. Kolejka od zera trenuje sześć FastCUT-ów przy 256 px, bez sztucznych degradacji. Pięć wariantów bazowych korzysta z Kvasir-Capsule, SEE-AI, KID i **AIIMS z folderów `training` i `validation` Capsule Vision 2024**. Oficjalny test AIIMS pochodzi z osobnego archiwum. Identyczne pliki wykrywamy po SHA-256 i wykluczamy z puli bazowej. Zgodność pacjentów i nagrań między paczkami AIIMS pozostaje niezweryfikowana.
-2. Cele FastCUT to pełny etykietowany HyperKvasir po wyłączeniu sztucznie barwionych klas, wyselekcjonowany HyperKvasir i nagrania treningowe Kvasir-Capsule jako referencja kapsułkowa. Powstają dwie wersje każdego celu HyperKvasir, **bez Telei i z Teleą**. Obie używają tych samych identyfikatorów klatek w tej samej kolejności. Selekcja łączy ostrość, oświetlenie i paletę, a dla naprawionych zdjęć analizuje oczyszczony podgląd. Telea wypełnia maski historycznego detektora `endo_pipeline`, który wykrywa turkusowe i jednolicie czarne prostokąty w obu dolnych rogach. Może objąć też podobnie zabarwione narzędzie przy krawędzi. Benchmark bierze checkpoint z ostatniej zaplanowanej epoki.
-3. Wariant **`fastcut_full_hyperkvasir_aiims_test_exposed`** dodaje cały oficjalny AIIMS do źródła FastCUT-a. Celem jest pełny HyperKvasir bez Telei, tak jak w bazowym `fastcut_full_hyperkvasir`. Klasyfikator zachowuje ten sam split. Translator widział obrazy testowe bez użycia etykiet, więc wynik jest pomiarem adaptacji na dostępnej domenie testowej. Przy tej samej liczbie epok większa pula oznacza też więcej kroków treningowych.
-4. Ten sam kod CIELAB co w poprzednim benchmarku wyznacza profil z oryginalnego etykietowanego HyperKvasir. `native` trenuje po jednym razie dla każdego seedu i zadania. Testy to klasyfikacja binarna i wieloklasowa. Podział klasyfikatora rozdziela nagrania Kvasir na train i val, używa SEE-AI w treningu, a KID w walidacji. AIIMS trafia tylko do treningu translatora. Translator korzysta bez etykiet z pełnej puli rozwojowej, która może obejmować klatki walidacyjne klasyfikatora.
+1. Kolejka od zera trenuje cztery FastCUT-y przy 256 px, bez sztucznych degradacji. Trzy warianty mają wspólne źródło: Kvasir-Capsule, SEE-AI, KID oraz pełny dostępny AIIMS, czyli unikalne klatki rozwojowe i wszystkie klatki z oficjalnego testu. Cele to pełny etykietowany HyperKvasir po wyłączeniu sztucznie barwionych klas, wybrane klatki HyperKvasir i treningowe nagrania Kvasir-Capsule jako referencja kapsułkowa.
+2. Wszystkie cztery translatory korzystają z klatek źródłowych i docelowych po preprocessingu Teleą. Telea wypełnia maski historycznego detektora `endo_pipeline` dla turkusowych i jednolicie czarnych prostokątów w obu dolnych rogach. Może objąć również podobnie zabarwione narzędzie przy krawędzi. Klatki bez wykrytej maski trafiają do treningu bez korekty. Wybór klatek HyperKvasir opiera się na ostrości, oświetleniu i palecie oczyszczonych podglądów. Benchmark bierze checkpoint z ostatniej zaplanowanej epoki.
+3. Kontrola **`fastcut_full_hyperkvasir_telea_no_aiims`** używa tego samego celu i konfiguracji co pełny HyperKvasir z AIIMS. Z jej źródła usuwane są wszystkie klatki AIIMS i ich dokładne kopie. Przy tej samej liczbie epok większa pula z AIIMS oznacza więcej kroków treningowych. Wyniki trzech wariantów z pełnym AIIMS mierzą adaptację z dostępem translatora do obrazów testowych bez etykiet.
+4. CIELAB pozostaje analitycznym punktem odniesienia z profilem oryginalnego HyperKvasir. `native` trenuje po jednym razie dla każdego seedu i zadania. Podział klasyfikatora rozdziela nagrania Kvasir na train i val, używa SEE-AI w treningu, KID w walidacji i AIIMS w teście. To ten sam podział dla wszystkich wariantów. Translatory korzystają z pełnej puli rozwojowej, która może obejmować klatki walidacyjne klasyfikatora.
 5. W mieszance 25% walidacja jest oryginalna. W wariancie 100% jest przetłumaczona tą samą metodą co trening. Każdy klasyfikator jest testowany na oryginalnym i odpowiednio przetłumaczonym AIIMS z zachowaniem tych samych identyfikatorów klatek i bez limitu klasy zdrowej.
 6. Klasyfikator to ResNet-50 z wejściem 128 px, maksymalnie 100 epok i early stopping po 10 epokach. Binarne zadanie wybiera checkpoint po AP patologii i próg po MCC na walidacji. Wieloklasowe wybiera checkpoint po macro-F1.
 
@@ -79,5 +79,5 @@ W katalogu `--output`:
 - `inputs.json`, `environment.json` i `benchmark.yaml` zapisują dane oraz ustawienia uruchomienia.
 - `binary_mix25/results.json`, `binary_translated100/results.json`, `multiclass_mix25/results.json` i `multiclass_translated100/results.json` zawierają szczegóły per seed, per klasa i macierze pomyłek.
 - `comparison.csv` podsumowuje średnie i odchylenia standardowe dla obu widoków testowych. Kolumna `translator_fit_included_aiims_test` oznacza wyniki wykorzystujące translator z dostępem do oficjalnych obrazów AIIMS.
-- `telea/mapping.json` podaje liczby skorygowanych klatek według narożnika i wynik ponownej detekcji po naprawie. `telea/original_then_telea.png` pokazuje pary przed i po, a `curation/selection.json` podaje liczbę wybranych klatek objętych korektą.
-- `telea_comparison.csv` podaje zmianę metryk po Telei dla tej samej puli i seedu klasyfikatora. Dodatnia różnica oznacza wyższą wartość po Telei.
+- `telea/` i `telea_capsule/` zawierają mapowania, liczby napraw według narożnika oraz plansze przed i po dla HyperKvasir i źródeł kapsułkowych.
+- `aiims_comparison.csv` podaje zmianę metryk po dodaniu całego AIIMS do treningu FastCUT-a kierowanego na pełny HyperKvasir. Dodatnia różnica oznacza wyższą wartość dla wariantu z pełnym AIIMS.

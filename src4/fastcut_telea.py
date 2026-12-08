@@ -1,6 +1,7 @@
-"""Prepare HyperKvasir overlays once for matched FastCUT runs."""
+"""Prepare Telea copies once for FastCUT source and target frames."""
 
 import argparse
+import csv
 import json
 from collections import Counter, defaultdict
 from dataclasses import asdict
@@ -74,11 +75,17 @@ def save_examples(examples, output):
     sheet.save(output / "original_then_telea.png")
 
 
-def prepare(hyperkvasir, output):
-    hyperkvasir, output = hyperkvasir.resolve(), output_path(output)
-    paths = list_images(hyperkvasir, exclude_classes=DataConfig().target_exclude_classes)
+def prepare(hyperkvasir, output, *, capsule_manifest=None):
+    output = output_path(output)
+    if capsule_manifest is None:
+        hyperkvasir = hyperkvasir.resolve()
+        paths = list_images(hyperkvasir, exclude_classes=DataConfig().target_exclude_classes)
+    else:
+        capsule_manifest = capsule_manifest.resolve()
+        with capsule_manifest.open(encoding="utf-8", newline="") as stream:
+            paths = list(dict.fromkeys(Path(row["path"]).resolve() for row in csv.DictReader(stream)))
     if not paths:
-        raise ValueError(f"No training images in {hyperkvasir}")
+        raise ValueError(f"No training images in {hyperkvasir or capsule_manifest}")
     output.mkdir(parents=True, exist_ok=False)
     cv2.setNumThreads(1)
     torch.set_num_threads(2)
@@ -91,7 +98,8 @@ def prepare(hyperkvasir, output):
         if mask.any():
             side = corner_name(mask)
             cleaned = repair(image, mask, settings.radius)
-            relative = path.relative_to(hyperkvasir)
+            relative = (path.relative_to(hyperkvasir) if capsule_manifest is None
+                        else Path(path.parent.name) / f"{index:06d}_{path.name}")
             target = output / "images" / relative.with_name(relative.name + ".png")
             target.parent.mkdir(parents=True, exist_ok=True)
             cleaned.save(target)
@@ -105,7 +113,10 @@ def prepare(hyperkvasir, output):
             print(f"Telea {index}/{len(paths)}. Repaired {len(repaired)}.", flush=True)
     save_examples(examples, output)
     report = {
-        "root": str(hyperkvasir), "frames": len(paths), "repaired": len(repaired),
+        "root": str(hyperkvasir) if hyperkvasir is not None else None,
+        "capsule_manifest": str(capsule_manifest) if capsule_manifest is not None else None,
+        "capsule_manifest_sha256": sha256(capsule_manifest) if capsule_manifest is not None else None,
+        "frames": len(paths), "repaired": len(repaired),
         "redetected": sum(row["redetected"] for row in repaired.values()),
         "corners": dict(Counter(row["corners"] for row in repaired.values())),
         "detector": DETECTOR_ID, "detector_sha256": sha256(Path(artifacts.__file__)),
@@ -119,10 +130,12 @@ def prepare(hyperkvasir, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hyperkvasir", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--hyperkvasir", type=Path)
+    source.add_argument("--capsule-manifest", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    prepare(args.hyperkvasir, args.output)
+    prepare(args.hyperkvasir, args.output, capsule_manifest=args.capsule_manifest)
 
 
 if __name__ == "__main__":
