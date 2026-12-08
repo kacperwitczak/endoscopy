@@ -1,0 +1,27 @@
+task: segmentation
+targets: [capsule]
+variants: [native, raw_mix, translated_mix]
+seeds: [42, 43, 44]
+device: cuda:0
+image_size: 224
+threshold: 0.5
+bootstrap_repeats: 1000
+model:
+  architecture: fcn_resnet50
+  weights: null
+training:
+  batch_size: 8
+  epochs: 10
+  steps_per_epoch: 100
+  lr: 0.0003
+  record_batch_digest: true
+translator:
+  kind: plugin
+  factory: benchamarks.training_transfer.adapters.cached:build_translator
+  name: cyclediff_image_signal_D
+  options:
+    checkpoint_sha256: 60393c0ecbef08c5513cb87ac4ea03cb22256a17cee840b0518287f40f1c016f
+limitations:
+  - Capsule groups are proxy blocks linked by duplicates. Patient and recording identities are unavailable.
+  - ERS donor procedures and mask semantics differ from the INESC small-bowel capsule acquisition.
+  - Translator pretraining exposure beyond the audited local source manifests is unverified.

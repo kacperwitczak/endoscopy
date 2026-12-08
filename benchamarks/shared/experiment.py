@@ -70,18 +70,23 @@ class SeedRun:
                     self._checkpoints[key] = {'kind':'trained', 'checkpoint':str(path)}
                     return self._checkpoints[key]
             print(f"Training {domain}/{variant} (seed {self.seed})", flush=True)
-            history = train(self.task, native, donor, validation, translator, self.config["training"],
+            training = self.config["training"]
+            if self.task.name == "polyp":
+                training = {**training, "record_batch_digest": True}
+            history = train(self.task, native, donor, validation, translator, training,
                             self.seed, self.device, self.threshold, path, domain, variant, self.digest)
             write_json(path.with_suffix(".validation.json"), history)
             self._checkpoints[key] = {"kind": "trained", "checkpoint": str(path)}
         return self._checkpoints[key]
 
-    def load_expert(self, spec, domain, *, source_only=False):
-        return load_expert(spec, self.task, domain, self.device, self.base, self.digest, source_only)
+    def load_expert(self, spec, domain, *, source_only=False, with_threshold=False):
+        return load_expert(spec, self.task, domain, self.device, self.base, self.digest, source_only,
+                           with_threshold=with_threshold)
 
-    def evaluate(self, name, predict, rows, translator=None, panel_limit=0):
+    def evaluate(self, name, predict, rows, translator=None, panel_limit=0, *, threshold=None):
         panels = (self.folder / (name + "_panels"), panel_limit) if panel_limit else None
-        frames = evaluate(self.task, predict, rows, self.device, self.threshold, translator, panels)
+        actual_threshold = self.threshold if threshold is None else threshold
+        frames = evaluate(self.task, predict, rows, self.device, actual_threshold, translator, panels)
         write_json(self.folder / (name + ".json"), frames)
         return frames, summarize(self.task, frames)
 

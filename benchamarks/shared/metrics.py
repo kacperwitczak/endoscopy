@@ -5,15 +5,18 @@ from collections import defaultdict
 import numpy as np
 import torch
 
+from .polyp_metrics import paired_polyp_effect, summarize_polyp
+
 
 def ratio(a, b):
     return a / b if b else None
 
 
 def frame_metrics(task, prediction, target, threshold):
-    if task.name == "anatomy":
-        return {"truth": int(target), "predicted": int(prediction.argmax(1).item()),
-                "probabilities": prediction.flatten().tolist()}
+    if task.name in ("anatomy", "polyp"):
+        probabilities = prediction.flatten().tolist()
+        decision = int(probabilities[1] >= threshold) if task.name == "polyp" else int(prediction.argmax(1).item())
+        return {"truth": int(target), "predicted": decision, "probabilities": probabilities}
     pred = prediction[0].cpu() >= threshold
     target = target.bool()
     tp = int((pred & target).sum())
@@ -62,6 +65,8 @@ def aggregate(task, summaries):
 
 
 def summarize(task, rows):
+    if task.name == "polyp":
+        return summarize_polyp(rows)
     return aggregate(task, list(groups_for(task, rows).values()))
 
 
@@ -69,6 +74,8 @@ def paired_effect(task, baseline, candidate, seed, repeats):
     if [(r["sample_id"], r["group_id"]) for r in baseline] != [
             (r["sample_id"], r["group_id"]) for r in candidate]:
         raise ValueError("A paired comparison needs exactly the same frames and groups")
+    if task.name == "polyp":
+        return paired_polyp_effect(baseline, candidate, seed, repeats)
     left, right = groups_for(task, baseline), groups_for(task, candidate)
     groups = sorted(left)
     key = primary_metric(task)
@@ -95,6 +102,8 @@ def paired_effect(task, baseline, candidate, seed, repeats):
 
 
 def primary_metric(task):
+    if task.name == "polyp":
+        return "pr_auc"
     return "dice" if task.name == "segmentation" else "macro_f1"
 
 

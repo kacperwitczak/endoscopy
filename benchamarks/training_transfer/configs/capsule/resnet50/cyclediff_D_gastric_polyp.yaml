@@ -1,0 +1,34 @@
+manifest: ../../../outputs/gastric_polyp/prepared/experiment.csv
+output_root: ../../../outputs/gastric_polyp/runs
+task: polyp
+targets: [capsule]
+variants: [native, raw_mix, translated_mix]
+model:
+  architecture: resnet50
+  weights: IMAGENET1K_V2
+seeds: [42, 43, 44]
+device: cuda:0
+image_size: 224
+bootstrap_repeats: 1000
+training:
+  batch_size: 8
+  epochs: 10
+  steps_per_epoch: 100
+  lr: 0.0003
+limitations:
+- Galar uses Figshare v1 annotations and the local JPG export. The split is by study.
+- Galar negatives require a recorded good-view annotation and zero pathology flags.
+- ERS uses manually annotated frames from the samples directories.
+- Both ERS variants use the same central crop to remove endoscope overlays.
+- ERS positives that lose more than five percent of their mask in the common crop are excluded from both variants.
+- No exact file or RGB matches were found between Galar and the available CycleDiff and decoder fitting and selection records.
+translator:
+  kind: plugin
+  factory: benchamarks.training_transfer.adapters.cached:build_translator
+  name: cyclediff_image_signal_D
+  options:
+    mapping: ../../../outputs/gastric_polyp/cache/mapping.json
+    checkpoint_sha256: 60393c0ecbef08c5513cb87ac4ea03cb22256a17cee840b0518287f40f1c016f
+    source_checkpoint: ../../../../../SRC2/outputs/cyclediff/cyclediff_image_signal_D_20261027T113458146818Z/checkpoints/best.pt
+    source_root: ../../../outputs/runtime/cyclediff_D/SRC2
+    source_revision: 572a0f2

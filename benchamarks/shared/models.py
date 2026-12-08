@@ -1,16 +1,17 @@
 """Classifier architectures and explicit initialization shared by both benchmarks."""
 
-ANATOMY_ARCHITECTURES = ("resnet50",)
+CLASSIFICATION_ARCHITECTURES = ("resnet50",)
 
 
 def model_spec(config):
     task = config["task"]
-    default = "resnet50" if task == "anatomy" else "fcn_resnet50"
+    classification = task in ("anatomy", "polyp")
+    default = "resnet50" if classification else "fcn_resnet50"
     spec = config.get("model", {})
     if not isinstance(spec, dict) or set(spec) - {"architecture", "weights"}:
         raise ValueError("model must contain only architecture and weights")
     architecture = spec.get("architecture", default)
-    allowed = ANATOMY_ARCHITECTURES if task == "anatomy" else ("fcn_resnet50",)
+    allowed = CLASSIFICATION_ARCHITECTURES if classification else ("fcn_resnet50",)
     if architecture not in allowed:
         raise ValueError(f"Unsupported {task} architecture {architecture!r}; choose from {allowed}")
     weights = spec.get("weights")

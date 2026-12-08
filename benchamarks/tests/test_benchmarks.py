@@ -19,7 +19,8 @@ from ..training_transfer import __main__ as training_cli
 from ..training_transfer.benchmark import evaluate_direction
 from ..shared.cli import parse_arguments
 from ..shared.manifest import FIELDS, assign_splits, audit_files, read_manifest, split_summary, validate, write_manifest
-from ..shared.metrics import paired_effect
+from ..shared.metrics import frame_metrics, paired_effect, summarize
+from ..shared.polyp_metrics import select_threshold
 from ..runner import run
 from ..shared.tasks import Task
 from ..shared.translators import build_translator
@@ -58,6 +59,27 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(result["delta"]["dice"], .5)
         self.assertEqual(result["groups_for_primary"], 2)
 
+    def test_polyp_threshold_and_study_counts(self):
+        task = Task(dict(task="polyp", image_size=32))
+        validation = [
+            {"scores": frame_metrics(task, torch.tensor([[1 - score, score]]), truth, .5)}
+            for truth, score in [(1, .9), (1, .7), (0, .8), (0, .4)]
+        ]
+        threshold = select_threshold(validation)
+        self.assertAlmostEqual(threshold, .9)  # .7 ties on Youden's J.
+        test = [
+            dict(study_id=study, group_id=study, scores=frame_metrics(
+                task, torch.tensor([[1 - score, score]]), truth, threshold
+            ))
+            for study, truth, score in [("s1", 1, .9), ("s1", 1, .7), ("s2", 1, .95), ("s2", 0, .7)]
+        ]
+        result = summarize(task, test)
+        self.assertAlmostEqual(result["pr_auc"], 23 / 24)
+        self.assertEqual(result["sensitivity"], 2 / 3)
+        self.assertEqual(result["specificity"], 1.)
+        self.assertEqual(result["positive_studies"], 2)
+        self.assertEqual(result["per_positive_study"]["s1"]["sensitivity"], .5)
+
 
 def fixture(folder):
     rows = []
@@ -82,6 +104,37 @@ def fixture(folder):
 
 
 class EndToEndTests(unittest.TestCase):
+    def test_polyp_transfer_uses_one_test_and_validation_thresholds(self):
+        torch.set_num_threads(2)
+        root = SUITE / "outputs" / ("test_" + uuid4().hex)
+        root.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, root)
+        fixture(root)
+        rows = read_manifest(root / "splits.csv")
+        for row in rows:
+            row["label"] = {"colon": "polyp", "stomach": "healthy"}.get(row["anatomy"], "")
+            row["mask"] = ""
+        write_manifest(root / "polyp.csv", rows)
+        config = dict(manifest="polyp.csv", task="polyp", image_size=32, seeds=[8],
+                      device="cpu", targets=["capsule"], translator={"kind": "identity"},
+                      bootstrap_repeats=0,
+                      training=dict(batch_size=2, epochs=1, steps_per_epoch=1, lr=.0001))
+        path = root / "polyp.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+        out = run(path, "training")
+        result = json.loads((out / "results.json").read_text())["results"][0]
+        evaluation = []
+        test = Task(config).select(rows, "capsule", "test")
+        for variant in ("native", "raw_mix", "translated_mix"):
+            scores = result["scores"][variant]
+            output = out / "seed_8" / f"capsule_{variant}.json"
+            evaluation.append(json.loads(output.read_text()))
+            history = json.loads(output.with_suffix(".validation.json").read_text())
+            self.assertEqual(scores["threshold"], history[0]["threshold"])
+            self.assertEqual(scores["positive_studies"], 1)
+            self.assertEqual([r["sample_id"] for r in evaluation[-1]], [r["sample_id"] for r in test])
+        self.assertEqual(evaluation[1], evaluation[2])
+
     def test_baselines_without_translator_and_configured_output(self):
         torch.set_num_threads(2)
         root = SUITE / "outputs" / ("test_" + uuid4().hex)
