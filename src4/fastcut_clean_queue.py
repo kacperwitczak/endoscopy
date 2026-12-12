@@ -107,10 +107,8 @@ def prepare_inputs(args, output):
     return summary
 
 
-def commands(args, checkpoints):
-    python = [sys.executable, "-B", "-u", "-m"]
+def translator_commands(args, python):
     output = args.output
-    profile = output / "hyperkvasir_lab_profile.json"
     curated = output / "curation" / "curated.csv"
     telea_map = output / "telea" / "mapping.json"
     capsule_telea = output / "telea_capsule" / "mapping.json"
@@ -134,6 +132,14 @@ def commands(args, checkpoints):
             "--source-telea-map", capsule_telea, "--target-telea-map", target_map,
             "--hyperkvasir", args.hyperkvasir, "--epochs", args.epochs, "--batch", args.batch, *target,
         ]
+
+
+def commands(args, checkpoints):
+    python = [sys.executable, "-B", "-u", "-m"]
+    output = args.output
+    profile = output / "hyperkvasir_lab_profile.json"
+    if args.reuse_fastcut_from is None:
+        yield from translator_commands(args, python)
     yield "lab_profile", [sys.executable, "-B", "-u", "-c",
                           "from pathlib import Path; import sys; from src4.lab_color import fit; fit(*map(Path, sys.argv[1:]))",
                           args.hyperkvasir, profile]
@@ -141,6 +147,7 @@ def commands(args, checkpoints):
         common = python + [
             "src4.capsule_external", "--manifest", output / "kvasir_inventory.csv", "--cv2024", args.cv2024,
             "--aiims", args.aiims, "--config", output / "benchmark.yaml", "--shared-classes-only",
+            "--cap-normal-evaluation",
             "--seeds", *args.seeds, "--lab-color", profile, "--translation-cache", output / "translation_cache",
         ]
         if task == "binary":
@@ -210,10 +217,23 @@ def run(args):
 
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is unavailable. Check the driver and the installed PyTorch build.")
+    previous = args.reuse_fastcut_from
+    reused_checkpoints = {}
+    if previous is not None:
+        reused_checkpoints = {name: last_checkpoint(previous, name, args.epochs) for name in VARIANTS}
+        inventory = previous / "kvasir_inventory.csv"
+        inventory_bytes = inventory.read_bytes()
     args.output.mkdir(parents=True, exist_ok=False)
     logs = args.output / "logs"
     logs.mkdir()
-    write_json(args.output / "inputs.json", prepare_inputs(args, args.output))
+    if previous is None:
+        inputs = prepare_inputs(args, args.output)
+    else:
+        (args.output / "kvasir_inventory.csv").write_bytes(inventory_bytes)
+        inputs = {"reused_fastcut_run": str(previous), "reused_fastcut_checkpoints": {
+            name: {"path": str(path), "sha256": sha256(path)} for name, path in reused_checkpoints.items()
+        }, "kvasir_inventory_sha256": sha256(inventory)}
+    write_json(args.output / "inputs.json", inputs)
     config = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))
     config["image_size"] = 128
     config["training"].update(color_jitter=False, batch_size=args.classifier_batch,
@@ -228,6 +248,8 @@ def run(args):
     })
     status_path = args.output / "queue.json"
     def checkpoint(name):
+        if previous is not None:
+            return reused_checkpoints[name]
         return last_checkpoint(args.output, name, args.epochs)
 
     status = {name: {"state": "queued"} for name, _ in commands(args, lambda name: name)}
@@ -266,19 +288,24 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--dry-run", action="store_true", help="Print all stages without reading data or training")
     action.add_argument("--check-data", action="store_true", help="Check all local datasets without training")
-    action.add_argument("--run", action="store_true", help="Start a fresh queue")
+    action.add_argument("--run", action="store_true", help="Start the queue in a fresh output directory")
+    parser.add_argument("--reuse-fastcut-from", type=Path, help="Reuse FastCUT weights from an earlier queue and train fresh classifiers")
     args = parser.parse_args()
     if min(args.epochs, args.batch, args.classifier_batch) < 1:
         parser.error("Epochs and batch sizes must be positive")
     if min(args.seeds) < 0 or len(set(args.seeds)) != len(args.seeds):
         parser.error("Seeds must be distinct and nonnegative")
     args.output = output_path(args.output)
+    if args.reuse_fastcut_from is not None:
+        args.reuse_fastcut_from = args.reuse_fastcut_from.resolve()
     for name in ("cv2024", "aiims", "kvasir", "hyperkvasir"):
         setattr(args, name, getattr(args, name).resolve())
     if args.dry_run:
         plan = dict((name, list(map(str, command))) for name, command in commands(
-            args, lambda name: f"<{name}:epoch_{args.epochs:04d}.pt>"))
-        print(json.dumps({"prepare": "Dataset validation and manifests", **plan,
+            args, lambda name: last_checkpoint(args.reuse_fastcut_from, name, args.epochs)
+            if args.reuse_fastcut_from is not None else f"<{name}:epoch_{args.epochs:04d}.pt>"))
+        print(json.dumps({"prepare": "Reuse translator checkpoints and inventory" if args.reuse_fastcut_from is not None
+                          else "Dataset validation and manifests", **plan,
                           "comparison": [str(args.output / file) for file in ("comparison.csv", "aiims_comparison.csv")]},
                          indent=2))
     elif args.check_data:

@@ -58,11 +58,27 @@ python -B -m src4.fastcut_clean_queue "${data_args[@]}" --dry-run
 
 # Użyj tmux, sesji interaktywnej lub skryptu batch w systemie kolejkowym serwera.
 CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}" \
-  --output src4/outputs/fastcut_clean_v5 --epochs 3 --batch 16 \
+  --output src4/outputs/fastcut_clean_v6 --epochs 3 --batch 16 \
   --classifier-batch 16 --seeds 42 43 44 --run
 ```
 
 `--check-data` czyta zbiory oraz liczy hashe do kontroli duplikatów. `--dry-run` wypisuje wszystkie polecenia bez odczytu zdjęć. Właściwe uruchomienie wymaga `--run` i świeżego katalogu wynikowego. Jeśli FastCUT przekroczy dostępną pamięć GPU, użyj mniejszego wspólnego batcha, np. `--batch 8`, i świeżej nazwy katalogu. Log poprzedniego uruchomienia zachowa się w jego katalogu.
+
+### Uruchom od nowa tylko benchmark
+
+Jeśli gotowe wagi FastCUT są w `fastcut_clean_v5`, zostaw tam checkpointy i `kvasir_inventory.csv`. Ustaw `--epochs` na numer zapisanego checkpointu. Tryb korzysta ze starych wag translatorów i wyznacza nowy benchmark od początku. Walidacja z przywróconym limitem zdrowych klatek wybiera nowe checkpointy klasyfikatorów i progi.
+
+```bash
+python -B -m src4.fastcut_clean_queue "${data_args[@]}" \
+  --reuse-fastcut-from src4/outputs/fastcut_clean_v5 \
+  --output src4/outputs/fastcut_clean_v6_benchmark \
+  --epochs 3 --classifier-batch 16 --seeds 42 43 44 --dry-run
+
+python -B -u -m src4.fastcut_clean_queue "${data_args[@]}" \
+  --reuse-fastcut-from src4/outputs/fastcut_clean_v5 \
+  --output src4/outputs/fastcut_clean_v6_benchmark \
+  --epochs 3 --classifier-batch 16 --seeds 42 43 44 --run
+```
 
 ## 4. Protokół i wyniki
 
@@ -70,7 +86,7 @@ CUDA_VISIBLE_DEVICES=0 python -B -u -m src4.fastcut_clean_queue "${data_args[@]}
 2. Wszystkie cztery translatory korzystają z klatek źródłowych i docelowych po preprocessingu Teleą. Telea wypełnia maski historycznego detektora `endo_pipeline` dla turkusowych i jednolicie czarnych prostokątów w obu dolnych rogach. Może objąć również podobnie zabarwione narzędzie przy krawędzi. Klatki bez wykrytej maski trafiają do treningu bez korekty. Wybór klatek HyperKvasir opiera się na ostrości, oświetleniu i palecie oczyszczonych podglądów. Benchmark bierze checkpoint z ostatniej zaplanowanej epoki.
 3. Kontrola **`fastcut_full_hyperkvasir_telea_no_aiims`** używa tego samego celu i konfiguracji co pełny HyperKvasir z AIIMS. Z jej źródła usuwane są wszystkie klatki AIIMS i ich dokładne kopie. Przy tej samej liczbie epok większa pula z AIIMS oznacza więcej kroków treningowych. Wyniki trzech wariantów z pełnym AIIMS mierzą adaptację z dostępem translatora do obrazów testowych bez etykiet.
 4. CIELAB pozostaje analitycznym punktem odniesienia z profilem oryginalnego HyperKvasir. `native` trenuje po jednym razie dla każdego seedu i zadania. Podział klasyfikatora rozdziela nagrania Kvasir na train i val, używa SEE-AI w treningu, KID w walidacji i AIIMS w teście. To ten sam podział dla wszystkich wariantów. Translatory korzystają z pełnej puli rozwojowej, która może obejmować klatki walidacyjne klasyfikatora.
-5. W mieszance 25% walidacja jest oryginalna. W wariancie 100% jest przetłumaczona tą samą metodą co trening. Każdy klasyfikator jest testowany na oryginalnym i odpowiednio przetłumaczonym AIIMS z zachowaniem tych samych identyfikatorów klatek i bez limitu klasy zdrowej.
+5. W mieszance 25% walidacja jest oryginalna. W wariancie 100% jest przetłumaczona tą samą metodą co trening. W walidacji i teście zachowujemy wszystkie klatki z punktowanych klas patologii. Liczbę zdrowych ograniczamy do liczebności najczęstszej klasy patologii oddzielnie dla każdego splitu. Limit działa przed złożeniem etykiet w klasę `pathology`, więc reguła jest wspólna dla zadań binarnego i wieloklasowego. AIIMS ma 334 zdrowe i 832 patologiczne klatki. Każdy klasyfikator jest testowany na oryginalnym i przetłumaczonym AIIMS z tymi samymi identyfikatorami klatek.
 6. Klasyfikator to ResNet-50 z wejściem 128 px, maksymalnie 100 epok i early stopping po 10 epokach. Binarne zadanie wybiera checkpoint po AP patologii i próg po MCC na walidacji. Wieloklasowe wybiera checkpoint po macro-F1.
 
 W katalogu `--output`:
